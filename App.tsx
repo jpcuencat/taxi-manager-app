@@ -5,6 +5,9 @@ import { Text } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { AuthProvider, useAuth } from './src/contexts/AuthContext';
+import { setUnauthorizedCallback, clearUnauthorizedCallback } from './src/services/api';
+import { CONFIG } from './src/utils/config';
 
 // Importar pantallas
 import LoginScreen from './src/screens/Auth/LoginScreen';
@@ -32,15 +35,20 @@ export type RootStackParamList = {
 
 const Stack = createStackNavigator<RootStackParamList>();
 
-const App = () => {
+// Componente interno que usa el AuthContext
+const AppContent = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [initialRoute, setInitialRoute] = useState<keyof RootStackParamList>('Login');
+  const { handleAuthError } = useAuth();
 
   useEffect(() => {
+    // Configurar el callback para manejar errores de autenticación
+    setUnauthorizedCallback(handleAuthError);
+
     const checkLoginStatus = async () => {
       try {
-        const accessToken = await AsyncStorage.getItem('accessToken');
-        const userRole = await AsyncStorage.getItem('userRole');
+        const accessToken = await AsyncStorage.getItem(CONFIG.STORAGE_KEYS.ACCESS_TOKEN);
+        const userRole = await AsyncStorage.getItem(CONFIG.STORAGE_KEYS.USER_ROLE);
 
         if (accessToken && userRole) {
           if (userRole === 'administrador') {
@@ -64,7 +72,12 @@ const App = () => {
     };
 
     checkLoginStatus();
-  }, []);
+
+    // Cleanup del callback al desmontar
+    return () => {
+      clearUnauthorizedCallback();
+    };
+  }, [handleAuthError]);
 
   if (isLoading) {
     return <Text style={{ flex: 1, textAlign: 'center', textAlignVertical: 'center' }}>Cargando...</Text>;
@@ -84,6 +97,15 @@ const App = () => {
         <Stack.Screen name="CreateGasto" component={CreateGastoScreen} options={{ title: 'Registrar Gasto' }} />
       </Stack.Navigator>
     </NavigationContainer>
+  );
+};
+
+// Componente principal de la App
+const App = () => {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
   );
 };
 

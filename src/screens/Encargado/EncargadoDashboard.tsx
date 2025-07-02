@@ -8,6 +8,7 @@ import api from '../../services/api';
 import { RootStackParamList } from '../../../App';
 import { CustomCard, CustomButton, useToast } from '../../components';
 import { Ionicons } from '@expo/vector-icons';
+import { CONFIG } from '../../utils/config';
 
 type EncargadoDashboardNavigationProp = StackNavigationProp<RootStackParamList, 'EncargadoDashboard'>;
 
@@ -25,7 +26,10 @@ interface Taxi {
   id_encargado_asociado_nombre: string | null;
 }
 
+import { useAuth } from '../../contexts/AuthContext';
+
 const EncargadoDashboard: React.FC<EncargadoDashboardProps> = ({ navigation }) => {
+  const { handleAuthError } = useAuth();
   const [taxis, setTaxis] = useState<Taxi[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +41,7 @@ const EncargadoDashboard: React.FC<EncargadoDashboardProps> = ({ navigation }) =
     try {
       console.log('EncargadoDashboard: Iniciando fetchTaxis...');
       
-      const userId = await AsyncStorage.getItem('userId');
+      const userId = await AsyncStorage.getItem(CONFIG.STORAGE_KEYS.USER_ID);
       console.log('EncargadoDashboard: userId obtenido:', userId);
       
       const response = await api.get('taxis/');
@@ -66,12 +70,16 @@ const EncargadoDashboard: React.FC<EncargadoDashboardProps> = ({ navigation }) =
       setTaxis(filteredTaxis);
     } catch (err: any) {
       console.error('Error al cargar taxis:', err.response?.data || err.message);
-      setError('No se pudieron cargar los taxis. Por favor, inténtalo de nuevo.');
+      
+      // Manejar errores de autenticación automáticamente
       if (err.response?.status === 401) {
-        Alert.alert('Sesión expirada', 'Por favor, inicia sesión de nuevo.');
-        await AsyncStorage.clear();
+        console.log('EncargadoDashboard: Error 401 detectado - sesión expirada');
+        await handleAuthError();
         navigation.replace('Login');
+        return;
       }
+      
+      setError('No se pudieron cargar los taxis. Por favor, inténtalo de nuevo.');
     } finally {
       setLoading(false);
       setRefreshing(false);

@@ -1,11 +1,22 @@
 // src/services/api.ts
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { API_BASE_URL } from '../utils/config'; // Asegúrate que la ruta sea correcta
+import { CONFIG } from '../utils/config'; // Asegúrate que la ruta sea correcta
+
+// Callback para notificar cuando se requiere logout automático
+let onUnauthorized: (() => void) | null = null;
+
+export const setUnauthorizedCallback = (callback: () => void) => {
+  onUnauthorized = callback;
+};
+
+export const clearUnauthorizedCallback = () => {
+  onUnauthorized = null;
+};
 
 const api = axios.create({
-  baseURL: API_BASE_URL,
-  timeout: 10000, // 10 segundos de timeout
+  baseURL: CONFIG.API_BASE_URL,
+  timeout: CONFIG.API_TIMEOUT,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -14,7 +25,7 @@ const api = axios.create({
 // Interceptor para añadir el token de acceso a cada solicitud
 api.interceptors.request.use(
   async (config) => {
-    const accessToken = await AsyncStorage.getItem('accessToken');
+    const accessToken = await AsyncStorage.getItem(CONFIG.STORAGE_KEYS.ACCESS_TOKEN);
     if (accessToken) {
       config.headers.Authorization = `Bearer ${accessToken}`;
     }
@@ -38,7 +49,7 @@ api.interceptors.response.use(
       originalRequest._retry = true; // Marca que hemos intentado refrescar el token
 
       try {
-        const refreshToken = await AsyncStorage.getItem('refreshToken');
+        const refreshToken = await AsyncStorage.getItem(CONFIG.STORAGE_KEYS.REFRESH_TOKEN);
         if (!refreshToken) {
           // No hay refresh token, redirigir al login
           // NOTA: En una app real, esto requeriría un mecanismo para acceder a la navegación global
@@ -48,14 +59,14 @@ api.interceptors.response.use(
         }
 
         // Solicitar un nuevo token de acceso usando el refresh token
-        const response = await axios.post(`${API_BASE_URL}token/refresh/`, {
+        const response = await axios.post(`${CONFIG.API_BASE_URL}token/refresh/`, {
           refresh: refreshToken,
         });
 
         const { access: newAccessToken, refresh: newRefreshToken } = response.data;
 
-        await AsyncStorage.setItem('accessToken', newAccessToken);
-        await AsyncStorage.setItem('refreshToken', newRefreshToken || refreshToken); // Guarda el nuevo refresh token si se envía
+        await AsyncStorage.setItem(CONFIG.STORAGE_KEYS.ACCESS_TOKEN, newAccessToken);
+        await AsyncStorage.setItem(CONFIG.STORAGE_KEYS.REFRESH_TOKEN, newRefreshToken || refreshToken); // Guarda el nuevo refresh token si se envía
 
         // Reintentar la solicitud original con el nuevo token
         originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
@@ -63,6 +74,12 @@ api.interceptors.response.use(
       } catch (refreshError) {
         // Falló el refresh token o no es válido, eliminar tokens y redirigir al login
         await AsyncStorage.clear();
+        
+        // Llamar al callback de logout automático si está disponible
+        if (onUnauthorized) {
+          onUnauthorized();
+        }
+        
         return Promise.reject(refreshError);
       }
     }
