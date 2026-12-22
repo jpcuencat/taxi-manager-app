@@ -24,6 +24,7 @@ interface AuthContextType {
   logout: () => Promise<void>;
   updateUser: (user: User) => Promise<void>;
   clearAuth: () => Promise<void>;
+  handleAuthError: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -166,6 +167,17 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }
   };
 
+  const handleAuthError = async () => {
+    try {
+      if (CONFIG.DEBUG_MODE) {
+        console.log('Handling authentication error - clearing session');
+      }
+      await clearAuth();
+    } catch (error) {
+      console.error('Error handling auth error:', error);
+    }
+  };
+
   const value: AuthContextType = {
     user,
     accessToken,
@@ -176,6 +188,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     logout,
     updateUser,
     clearAuth,
+    handleAuthError,
   };
 
   return (

@@ -2,16 +2,18 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, FlatList, ActivityIndicator, RefreshControl, TouchableOpacity, Modal, Image, Dimensions, ScrollView, Alert } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import api from '../../../services/api';
+import { obtenerTodos } from '../../../services/paginacion';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../../../../App';
 import { Ionicons } from '@expo/vector-icons';
 import { CustomCard, CustomButton, useToast } from '../../../components';
+import { CONFIG } from '../../../utils/config';
+import { RouteProp } from '@react-navigation/native';
 
 
 // Definición de tipos para los datos del gasto
-interface Gasto {
+export interface Gasto {
   id_gasto: number;
   id_taxi: number; 
   id_taxi_placa: string;
@@ -28,15 +30,22 @@ interface Gasto {
   fecha_registro: string;
   fecha_ultima_actualizacion: string;
   comentarios_verificacion: string | null;
+  // Nueva relación con ingreso
+  id_ingreso_guardia: number | null;
+  ingreso_guardia_fecha?: string;
+  ingreso_guardia_monto?: string;
 }
 
 type GastosScreenNavigationProp = StackNavigationProp<RootStackParamList, 'Gastos'>;
+type GastosScreenRouteProp = RouteProp<RootStackParamList, 'Gastos'>;
 
 interface GastosScreenProps {
   navigation: GastosScreenNavigationProp;
+  route: GastosScreenRouteProp;
 }
 
-const GastosScreen: React.FC<GastosScreenProps> = ({ navigation }) => {
+const GastosScreen: React.FC<GastosScreenProps> = ({ navigation, route }) => {
+  const { taxiId } = route.params || {};
   const [gastos, setGastos] = useState<Gasto[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -54,47 +63,14 @@ const GastosScreen: React.FC<GastosScreenProps> = ({ navigation }) => {
     setLoading(true);
     setError(null);
     try {
-      console.log('GastosScreen: Iniciando fetchGastos...');
-      
-      const userId = await AsyncStorage.getItem('userId');
-      console.log('GastosScreen: userId obtenido:', userId);
-      
-      const response = await api.get('gastos/');
-      console.log('GastosScreen: respuesta de API recibida:', response.data);
-      
-      // El backend devuelve datos paginados: {results: [array], count, next, previous}
-      const gastosArray = response.data.results || response.data;
-      
-      // Verificar que tengamos un array para procesar
-      if (!Array.isArray(gastosArray)) {
-        console.error('GastosScreen: No se encontró array de gastos:', response.data);
-        setError('Formato de datos incorrecto del servidor.');
-        return;
-      }
-      
-      console.log(`GastosScreen: Procesando ${gastosArray.length} gastos para el usuario ${userId}`);
-      console.log('GastosScreen: Muestra de gastos SIN FILTRAR (primeros 3):', JSON.stringify(gastosArray.slice(0, 3), null, 2));
-      
-      // Filtrar solo los gastos del encargado logueado
-      const filteredGastos = gastosArray.filter((gasto: Gasto) => {
-        const isOwner = gasto.id_encargado_registro === parseInt(userId || '0');
-        console.log(`GastosScreen: Gasto ${gasto.id_gasto} (${gasto.concepto_nombre}) - registrado por: ${gasto.id_encargado_registro}, userId: ${userId}, es propietario: ${isOwner}`);
-        return isOwner;
-      });
-      
-      console.log('GastosScreen: gastos filtrados:', filteredGastos.length);
-      
-      if (filteredGastos.length === 0) {
-        console.warn('GastosScreen: ⚠️  No se encontraron gastos para este usuario.');
-        console.log('GastosScreen: Verificar que el usuario tenga gastos registrados en la base de datos.');
-        console.log('GastosScreen: UserId actual:', userId);
-        console.log('GastosScreen: Total de gastos sin filtrar:', gastosArray.length);
-      } else {
-        console.log('GastosScreen: ✅ Se encontraron gastos para mostrar:', filteredGastos.length);
-      }
-      
-      console.log('GastosScreen: datos completos de gastos filtrados:', JSON.stringify(filteredGastos.slice(0, 2), null, 2)); // Solo los primeros 2 para no saturar logs
-      setGastos(filteredGastos);
+      const userId = await AsyncStorage.getItem(CONFIG.STORAGE_KEYS.USER_ID);
+      const todos = await obtenerTodos<Gasto>('gastos/');
+
+      // Solo los del encargado logueado y, opcionalmente, los de un taxi específico
+      setGastos(todos.filter((gasto) =>
+        gasto.id_encargado_registro === parseInt(userId || '0') &&
+        (!taxiId || gasto.id_taxi === taxiId)
+      ));
     } catch (err: any) {
       console.error('Error al cargar gastos:', err.response?.data || err.message);
       setError('No se pudieron cargar los gastos. Por favor, inténtalo de nuevo.');
@@ -107,7 +83,7 @@ const GastosScreen: React.FC<GastosScreenProps> = ({ navigation }) => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [navigation]);
+  }, [navigation, taxiId]);
 
   useEffect(() => {
     const unsubscribe = navigation.addListener('focus', () => {
@@ -172,6 +148,12 @@ const GastosScreen: React.FC<GastosScreenProps> = ({ navigation }) => {
       <CustomCard.Content>
         <Text style={styles.itemText}>Monto: ${item.monto}</Text>
         <Text style={styles.itemText}>Fecha: {item.fecha_gasto}</Text>
+        {item.id_ingreso_guardia && (
+          <Text style={styles.itemText}>Relacionado con ingreso #{item.id_ingreso_guardia}</Text>
+        )}
+        {item.ingreso_guardia_fecha && (
+          <Text style={styles.itemTextSubtle}>Ingreso del: {item.ingreso_guardia_fecha}</Text>
+        )}
         <Text style={[
           styles.itemStatus, 
           { color: 
@@ -182,6 +164,18 @@ const GastosScreen: React.FC<GastosScreenProps> = ({ navigation }) => {
         ]}>
           Estado: {item.estado_verificacion}
         </Text>
+        {item.estado_verificacion === 'rechazado' && item.comentarios_verificacion && (
+          <Text style={styles.motivoRechazo}>Motivo: {item.comentarios_verificacion}</Text>
+        )}
+        {item.estado_verificacion === 'rechazado' && (
+          <CustomButton
+            title="Corregir y reenviar"
+            onPress={() => navigation.navigate('CreateGasto', { gasto: item })}
+            icon="create"
+            size="small"
+            style={{ marginTop: 10 }}
+          />
+        )}
       </CustomCard.Content>
     </CustomCard>
   );
@@ -227,7 +221,9 @@ const GastosScreen: React.FC<GastosScreenProps> = ({ navigation }) => {
       style={styles.container}
     >
       <ToastContainer />
-      <Text style={styles.title}>Mis Gastos Registrados</Text>
+      <Text style={styles.title}>
+        {taxiId ? `Gastos Registrados - Taxi ${gastos[0]?.id_taxi_placa || taxiId}` : 'Mis Gastos Registrados'}
+      </Text>
       <FlatList
         data={gastos}
         keyExtractor={(item) => item.id_gasto.toString()}
@@ -350,6 +346,17 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: '#555',
     marginBottom: 4,
+  },
+  itemTextSubtle: {
+    fontSize: 14,
+    color: '#888',
+    marginBottom: 4,
+    fontStyle: 'italic',
+  },
+  motivoRechazo: {
+    fontSize: 15,
+    color: '#dc3545',
+    marginTop: 4,
   },
   emptyText: {
     textAlign: 'center',

@@ -10,9 +10,8 @@ El proyecto usa un archivo `.env` para gestionar la configuración:
 
 ```bash
 # .env
-EXPO_PUBLIC_API_HOST=172.16.35.124
+EXPO_PUBLIC_API_HOST=192.168.1.158
 EXPO_PUBLIC_API_PORT=8000
-EXPO_PUBLIC_API_URL=http://${EXPO_PUBLIC_API_HOST}:${EXPO_PUBLIC_API_PORT}/api/
 EXPO_PUBLIC_DEBUG_MODE=true
 ```
 

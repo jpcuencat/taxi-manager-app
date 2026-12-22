@@ -2,6 +2,17 @@
 // Manejo centralizado de errores
 
 /**
+ * Extrae un mensaje legible de un error de la API, incluidos los de validación por campo
+ * ({"placa": ["Ya existe..."]}). Si no hay ninguno, devuelve el mensaje por defecto.
+ */
+export const mensajeDeError = (error: any, porDefecto: string): string => {
+  const data = error?.response?.data;
+  if (!data || typeof data !== 'object') return porDefecto;
+  if (typeof data.detail === 'string') return data.detail;
+  return Object.values(data).flat().filter((m) => typeof m === 'string').join('\n') || porDefecto;
+};
+
+/**
  * Maneja errores de la API y retorna una respuesta amigable
  */
 export const handleApiError = (error: any) => {

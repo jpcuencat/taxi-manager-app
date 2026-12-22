@@ -14,13 +14,13 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import axios from 'axios';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { Ionicons } from '@expo/vector-icons';
 
 import { API_BASE_URL } from '../../utils/config';
 import { RootStackParamList } from '../../../App';
 import { CustomButton, useToast } from '../../components';
+import { useAuth } from '../../contexts/AuthContext';
 
 type LoginScreenNavigationProp = StackNavigationProp<RootStackParamList, 'Login'>;
 
@@ -35,6 +35,7 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
   const [showPassword, setShowPassword] = useState<boolean>(false);
   
   const { showToast, ToastContainer } = useToast();
+  const { login } = useAuth();
 
   const handleLogin = async () => {
     if (!username || !password) {
@@ -51,8 +52,6 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
       });
 
       const { access, refresh } = response.data;
-      await AsyncStorage.setItem('accessToken', access);
-      await AsyncStorage.setItem('refreshToken', refresh);
 
       // 2. Obtener la información del usuario (incluyendo el rol)
       const userResponse = await axios.get(`${API_BASE_URL}usuarios/me/`, {
@@ -61,8 +60,11 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
         },
       });
       const userRole = userResponse.data.rol;
-      await AsyncStorage.setItem('userRole', userRole);
-      await AsyncStorage.setItem('userId', userResponse.data.id.toString());
+      if (!['administrador', 'validador', 'encargado'].includes(userRole)) {
+        showToast('Rol de usuario no reconocido. Contacta al administrador.', 'error');
+        return;
+      }
+      await login(access, refresh, userResponse.data);
 
       showToast(`¡Bienvenido, ${username}!`, 'success');
 
@@ -71,12 +73,8 @@ const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
         navigation.replace('AdminDashboard');
       } else if (userRole === 'validador') {
         navigation.replace('ValidatorDashboard');
-      } else if (userRole === 'encargado') {
-        navigation.replace('EncargadoDashboard');
       } else {
-        showToast('Rol de usuario no reconocido. Contacta al administrador.', 'error');
-        await AsyncStorage.clear();
-        navigation.replace('Login');
+        navigation.replace('EncargadoDashboard');
       }
 
     } catch (error: any) {

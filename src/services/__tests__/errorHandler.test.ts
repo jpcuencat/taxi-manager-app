@@ -1,6 +1,6 @@
 // src/services/__tests__/errorHandler.test.ts
 
-import { handleApiError } from '../errorHandler';
+import { handleApiError, mensajeDeError } from '../errorHandler';
 
 describe('handleApiError', () => {
   it('deberia manejar errores de respuesta del servidor (4xx)', () => {
@@ -57,5 +57,14 @@ describe('handleApiError', () => {
 
     const result = handleApiError(error);
     expect(result).toBe('Ocurrió un error en la solicitud. Por favor, intenta de nuevo.');
+  });
+});
+
+describe('mensajeDeError', () => {
+  it('usa detail, luego los errores por campo y si no el mensaje por defecto', () => {
+    expect(mensajeDeError({ response: { data: { detail: 'Sin permiso' } } }, 'x')).toBe('Sin permiso');
+    expect(mensajeDeError({ response: { data: { placa: ['Ya existe'], ano: ['Invalido'] } } }, 'x')).toBe('Ya existe\nInvalido');
+    expect(mensajeDeError({ response: { data: '<html>' } }, 'x')).toBe('x');
+    expect(mensajeDeError(new Error('red'), 'x')).toBe('x');
   });
 });
