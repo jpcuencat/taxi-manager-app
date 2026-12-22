@@ -5,18 +5,24 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Picker } from '@react-native-picker/picker';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import api from '../../../services/api';
+import { obtenerTodos } from '../../../services/paginacion';
+import { formatLocalDate, parseLocalDate } from '../../../utils/date';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StackNavigationProp } from '@react-navigation/stack';
+import { RouteProp } from '@react-navigation/native';
+import { mensajeDeError } from '../../../services/errorHandler';
 import { RootStackParamList } from '../../../../App';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import * as FileSystem from 'expo-file-system';
 import { CustomButton, useToast } from '../../../components';
+import { CONFIG } from '../../../utils/config';
 
 type CreateGastoScreenNavigationProp = StackNavigationProp<RootStackParamList, 'CreateGasto'>;
 
 interface CreateGastoScreenProps {
     navigation: CreateGastoScreenNavigationProp;
+    route: RouteProp<RootStackParamList, 'CreateGasto'>;
 }
 
 interface Taxi {
@@ -29,6 +35,16 @@ interface Taxi {
 interface ConceptoGasto {
     id_concepto_gasto: number;
     nombre: string;
+}
+
+interface IngresoGuardia {
+    id_ingreso_guardia: number;
+    id_encargado_registro: number | null;
+    id_taxi: number;
+    taxi_placa: string;
+    fecha_pago: string;
+    monto: string;
+    estado_verificacion: 'pendiente' | 'aprobado' | 'rechazado';
 }
 
 // Interfaz corregida para el estado facturaData
@@ -52,7 +68,10 @@ const sanitizeText = (text: string | null | undefined): string => {
 // ==========================================================
 // COMPONENTE PRINCIPAL
 // ==========================================================
-const CreateGastoScreen: React.FC<CreateGastoScreenProps> = ({ navigation }) => {
+const CreateGastoScreen: React.FC<CreateGastoScreenProps> = ({ navigation, route }) => {
+    // Si llega un gasto rechazado, el formulario lo corrige en vez de crear uno nuevo
+    const original = route.params?.gasto;
+    const sinIngreso = !!original && !original.id_ingreso_guardia;
     // ==========================================================
     // HOOKS
     // ==========================================================
@@ -61,14 +80,16 @@ const CreateGastoScreen: React.FC<CreateGastoScreenProps> = ({ navigation }) => 
     // ==========================================================
     // ESTADOS
     // ==========================================================
-    const [taxiId, setTaxiId] = useState<number | null>(null);
-    const [conceptoId, setConceptoId] = useState<number | null>(null);
-    const [fecha, setFecha] = useState<Date>(new Date());
-    const [monto, setMonto] = useState<string>('');
-    const [descripcion, setDescripcion] = useState<string>('');
+    const [taxiId, setTaxiId] = useState<number | null>(original?.id_taxi ?? null);
+    const [conceptoId, setConceptoId] = useState<number | null>(original?.concepto ?? null);
+    const [fecha, setFecha] = useState<Date>(original ? parseLocalDate(original.fecha_gasto) : new Date());
+    const [monto, setMonto] = useState<string>(original?.monto ?? '');
+    const [descripcion, setDescripcion] = useState<string>(original?.descripcion ?? '');
 
     const [taxis, setTaxis] = useState<Taxi[]>([]);
     const [conceptos, setConceptos] = useState<ConceptoGasto[]>([]);
+    const [ingresos, setIngresos] = useState<IngresoGuardia[]>([]);
+    const [ingresoId, setIngresoId] = useState<number | null>(original?.id_ingreso_guardia ?? null);
     const [loadingData, setLoadingData] = useState<boolean>(true);
     const [loadingSubmit, setLoadingSubmit] = useState<boolean>(false);
     const [showDatePicker, setShowDatePicker] = useState<boolean>(false);
@@ -97,33 +118,14 @@ const CreateGastoScreen: React.FC<CreateGastoScreenProps> = ({ navigation }) => 
             try {
                 console.log('CreateGastoScreen: Iniciando fetchData...');
                 
-                const userId = await AsyncStorage.getItem('userId');
+                const userId = await AsyncStorage.getItem(CONFIG.STORAGE_KEYS.USER_ID);
                 console.log('CreateGastoScreen: userId obtenido:', userId);
                 
-                const [taxisResponse, conceptosResponse] = await Promise.all([
-                    api.get('taxis/'),
-                    api.get('conceptos-gasto/'),
+                const [taxisArray, conceptosArray, ingresosArray] = await Promise.all([
+                    obtenerTodos('taxis/'),
+                    obtenerTodos('conceptos-gasto/'),
+                    obtenerTodos('ingresos-guardia/'),
                 ]);
-                console.log('CreateGastoScreen: respuestas de API recibidas');
-                console.log('CreateGastoScreen: taxis response:', taxisResponse.data);
-                console.log('CreateGastoScreen: conceptos response:', conceptosResponse.data);
-
-                // El backend devuelve datos paginados: {results: [array], count, next, previous}
-                const taxisArray = taxisResponse.data.results || taxisResponse.data;
-                const conceptosArray = conceptosResponse.data.results || conceptosResponse.data;
-                
-                // Verificar que tengamos arrays para procesar
-                if (!Array.isArray(taxisArray)) {
-                    console.error('CreateGastoScreen: No se encontró array de taxis:', taxisResponse.data);
-                    Alert.alert('Error', 'Formato de datos de taxis incorrecto del servidor.');
-                    return;
-                }
-                
-                if (!Array.isArray(conceptosArray)) {
-                    console.error('CreateGastoScreen: No se encontró array de conceptos:', conceptosResponse.data);
-                    Alert.alert('Error', 'Formato de datos de conceptos incorrecto del servidor.');
-                    return;
-                }
 
                 console.log(`CreateGastoScreen: Procesando ${taxisArray.length} taxis y ${conceptosArray.length} conceptos para el usuario ${userId}`);
                 console.log('CreateGastoScreen: Muestra de taxis SIN FILTRAR (primeros 3):', JSON.stringify(taxisArray.slice(0, 3), null, 2));
@@ -131,14 +133,14 @@ const CreateGastoScreen: React.FC<CreateGastoScreenProps> = ({ navigation }) => 
                 
                 // Filtrar solo los taxis asignados al encargado logueado
                 const filteredTaxis = taxisArray.filter((taxi: Taxi) => {
-                    const isAssigned = taxi.id_encargado_asociado === parseInt(userId || '0');
+                    const isAssigned = taxi.id_encargado_asociado === parseInt(userId || '0') || taxi.id_taxi === original?.id_taxi;
                     console.log(`CreateGastoScreen: Taxi ${taxi.placa} - encargado: ${taxi.id_encargado_asociado}, userId: ${userId}, asignado: ${isAssigned}`);
                     return isAssigned;
                 });
                 
                 console.log('CreateGastoScreen: taxis filtrados:', filteredTaxis.length);
                 setTaxis(filteredTaxis);
-                if (filteredTaxis.length > 0) {
+                if (!original && filteredTaxis.length > 0) {
                     setTaxiId(filteredTaxis[0].id_taxi); // Seleccionar el primer taxi por defecto
                     console.log('CreateGastoScreen: primer taxi seleccionado:', filteredTaxis[0].id_taxi);
                 }
@@ -146,11 +148,31 @@ const CreateGastoScreen: React.FC<CreateGastoScreenProps> = ({ navigation }) => 
                 // Los conceptos no necesitan filtrado por usuario, son globales
                 console.log('CreateGastoScreen: configurando conceptos:', conceptosArray.length);
                 setConceptos(conceptosArray);
-                if (conceptosArray.length > 0) {
+                if (original?.concepto) {
+                    // Se conserva el concepto del gasto que se corrige
+                } else if (conceptosArray.length > 0) {
                     setConceptoId(conceptosArray[0].id_concepto_gasto); // Seleccionar el primer concepto por defecto
                     console.log('CreateGastoScreen: primer concepto seleccionado:', conceptosArray[0].id_concepto_gasto);
                 } else {
                     console.warn('CreateGastoScreen: ⚠️  No se encontraron conceptos de gasto.');
+                }
+
+                // Filtrar los ingresos del encargado logueado
+                if (Array.isArray(ingresosArray)) {
+                    const filteredIngresos = ingresosArray.filter((ingreso: IngresoGuardia) => {
+                        const isOwner = ingreso.id_encargado_registro === parseInt(userId || '0');
+                        console.log(`CreateGastoScreen: Ingreso ${ingreso.id_ingreso_guardia} (${ingreso.taxi_placa}) - registrado por: ${ingreso.id_encargado_registro}, userId: ${userId}, es propietario: ${isOwner}`);
+                        return isOwner;
+                    });
+                    
+                    console.log('CreateGastoScreen: ingresos filtrados:', filteredIngresos.length);
+                    setIngresos(filteredIngresos);
+                    if (!original && filteredIngresos.length > 0) {
+                        setIngresoId(filteredIngresos[0].id_ingreso_guardia); // Seleccionar el primer ingreso por defecto
+                        console.log('CreateGastoScreen: primer ingreso seleccionado:', filteredIngresos[0].id_ingreso_guardia);
+                    }
+                } else {
+                    console.warn('CreateGastoScreen: ⚠️  No se encontró array de ingresos');
                 }
 
             } catch (error: any) {
@@ -220,7 +242,7 @@ const CreateGastoScreen: React.FC<CreateGastoScreenProps> = ({ navigation }) => 
 
     const handleCreateGasto = async () => {
         // Validaciones del formulario
-        if (!taxiId || !conceptoId || !monto || !fecha) {
+        if (!taxiId || !conceptoId || (!ingresoId && !sinIngreso) || !monto || !fecha) {
             Alert.alert('Error', 'Todos los campos son obligatorios (excepto descripción y factura).');
             return;
         }
@@ -233,14 +255,14 @@ const CreateGastoScreen: React.FC<CreateGastoScreenProps> = ({ navigation }) => 
 
         setLoadingSubmit(true);
         try {
-            const userId = await AsyncStorage.getItem('userId');
+            const userId = await AsyncStorage.getItem(CONFIG.STORAGE_KEYS.USER_ID);
             if (!userId) {
                 Alert.alert('Error', 'No se pudo obtener el ID del usuario. Por favor, reinicia la sesión.');
                 setLoadingSubmit(false);
                 return;
             }
 
-            const formattedDate = fecha.toISOString().split('T')[0];
+            const formattedDate = formatLocalDate(fecha);
 
             // Construcción del payload para enviar al backend
             let gastoPayload: any = {
@@ -250,9 +272,8 @@ const CreateGastoScreen: React.FC<CreateGastoScreenProps> = ({ navigation }) => 
                 fecha_gasto: formattedDate,
                 descripcion: descripcion,
                 id_encargado_registro: parseInt(userId),
-                // Inicializa los campos de factura como null por defecto
-                url_factura_adjunta: null,
-                url_factura_adjunta_name: null,
+                id_ingreso_guardia: ingresoId, // Nueva relación con ingreso
+                // Sin una factura nueva se conserva la que ya tuviera el gasto
             };
 
             // Si hay datos de factura, adjúntalos al payload
@@ -270,9 +291,13 @@ const CreateGastoScreen: React.FC<CreateGastoScreenProps> = ({ navigation }) => 
             }, 2));
 
             // Envío de la solicitud al API
-            await api.post('gastos/', gastoPayload);
+            if (original) {
+                await api.patch(`gastos/${original.id_gasto}/`, gastoPayload);
+            } else {
+                await api.post('gastos/', gastoPayload);
+            }
 
-            Alert.alert('Éxito', 'Gasto registrado exitosamente.');
+            Alert.alert('Éxito', original ? 'Gasto corregido y reenviado.' : 'Gasto registrado exitosamente.');
             // Restablecer los campos del formulario después de un registro exitoso
             setMonto('');
             setDescripcion('');
@@ -283,7 +308,7 @@ const CreateGastoScreen: React.FC<CreateGastoScreenProps> = ({ navigation }) => 
             navigation.goBack(); // Volver a la pantalla anterior
         } catch (error: any) {
             console.error('Error al registrar gasto:', error.response?.data || error.message);
-            Alert.alert('Error', 'No se pudo registrar el gasto. ' + (error.response?.data?.detail || JSON.stringify(error.response?.data) || 'Inténtalo de nuevo.'));
+            Alert.alert('Error', 'No se pudo guardar el gasto. ' + mensajeDeError(error, 'Inténtalo de nuevo.'));
             if (error.response?.status === 401) {
                 await AsyncStorage.clear();
                 navigation.replace('Login');
@@ -348,6 +373,32 @@ const CreateGastoScreen: React.FC<CreateGastoScreenProps> = ({ navigation }) => 
         );
     }
 
+    if (ingresos.length === 0 && !sinIngreso) {
+        return (
+            <LinearGradient
+              colors={['#f3e7e9', '#e3eeff']}
+              start={{ x: 0, y: 0.5 }}
+              end={{ x: 1, y: 0.5 }}
+              style={styles.centered}
+            >
+                <Text style={styles.errorText}>No tienes ingresos de guardia registrados. Debes registrar al menos un ingreso antes de poder crear gastos.</Text>
+                <CustomButton 
+                    title="Registrar Ingreso" 
+                    onPress={() => navigation.navigate('CreateIngreso')}
+                    variant="success"
+                    icon="cash"
+                    style={{ marginBottom: 10 }}
+                />
+                <CustomButton 
+                    title="Volver" 
+                    onPress={() => navigation.goBack()}
+                    variant="secondary"
+                    icon="arrow-back"
+                />
+            </LinearGradient>
+        );
+    }
+
     return (
         <LinearGradient
           colors={['#f3e7e9', '#e3eeff']}
@@ -357,7 +408,10 @@ const CreateGastoScreen: React.FC<CreateGastoScreenProps> = ({ navigation }) => 
         >
             <ToastContainer />
             <ScrollView contentContainerStyle={styles.container}>
-                <Text style={styles.title}>Registrar Nuevo Gasto</Text>
+                <Text style={styles.title}>{original ? 'Corregir Gasto' : 'Registrar Nuevo Gasto'}</Text>
+                {original?.comentarios_verificacion && (
+                    <Text style={styles.errorText}>Motivo del rechazo: {original.comentarios_verificacion}</Text>
+                )}
 
             <Text style={styles.label}>Seleccionar Taxi:</Text>
             <View style={styles.pickerContainer}>
@@ -368,6 +422,24 @@ const CreateGastoScreen: React.FC<CreateGastoScreenProps> = ({ navigation }) => 
                 >
                     {taxis.map((taxi) => (
                         <Picker.Item key={taxi.id_taxi} label={`${sanitizeText(taxi.placa)} (${sanitizeText(taxi.modelo)})`} value={taxi.id_taxi} />
+                    ))}
+                </Picker>
+            </View>
+
+            <Text style={styles.label}>Ingreso de Guardia Relacionado:</Text>
+            <View style={styles.pickerContainer}>
+                <Picker
+                    selectedValue={ingresoId}
+                    onValueChange={(itemValue) => setIngresoId(itemValue)}
+                    style={styles.picker}
+                >
+                    {sinIngreso && <Picker.Item label="Sin ingreso relacionado" value={null} />}
+                    {ingresos.map((ingreso) => (
+                        <Picker.Item 
+                            key={ingreso.id_ingreso_guardia} 
+                            label={`${ingreso.taxi_placa} - ${ingreso.fecha_pago} ($${ingreso.monto})`} 
+                            value={ingreso.id_ingreso_guardia} 
+                        />
                     ))}
                 </Picker>
             </View>
@@ -433,7 +505,7 @@ const CreateGastoScreen: React.FC<CreateGastoScreenProps> = ({ navigation }) => 
             )}
 
             <CustomButton
-                title={loadingSubmit ? "Registrando..." : "Registrar Gasto"}
+                title={loadingSubmit ? "Guardando..." : original ? "Corregir y reenviar" : "Registrar Gasto"}
                 onPress={handleCreateGasto}
                 disabled={loadingSubmit}
                 loading={loadingSubmit}

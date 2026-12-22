@@ -103,7 +103,7 @@ describe('API Service', () => {
     it('should create axios instance with correct config', () => {
       expect(mockedAxios.create).toHaveBeenCalledWith({
         baseURL: CONFIG.API_BASE_URL,
-        timeout: CONFIG.TIMEOUT,
+        timeout: CONFIG.API_TIMEOUT,
         headers: {
           'Content-Type': 'application/json',
         },

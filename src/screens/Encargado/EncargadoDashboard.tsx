@@ -4,7 +4,7 @@ import { View, Text, StyleSheet, FlatList, ActivityIndicator, Alert, RefreshCont
 import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StackNavigationProp } from '@react-navigation/stack';
-import api from '../../services/api';
+import { obtenerTodos } from '../../services/paginacion';
 import { RootStackParamList } from '../../../App';
 import { CustomCard, CustomButton, useToast } from '../../components';
 import { Ionicons } from '@expo/vector-icons';
@@ -44,18 +44,7 @@ const EncargadoDashboard: React.FC<EncargadoDashboardProps> = ({ navigation }) =
       const userId = await AsyncStorage.getItem(CONFIG.STORAGE_KEYS.USER_ID);
       console.log('EncargadoDashboard: userId obtenido:', userId);
       
-      const response = await api.get('taxis/');
-      console.log('EncargadoDashboard: respuesta de API recibida:', response.data);
-      
-      // El backend devuelve datos paginados: {results: [array], count, next, previous}
-      const taxisArray = response.data.results || response.data;
-      
-      // Verificar que tengamos un array para procesar
-      if (!Array.isArray(taxisArray)) {
-        console.error('EncargadoDashboard: No se encontró array de taxis:', response.data);
-        setError('Formato de datos incorrecto del servidor.');
-        return;
-      }
+      const taxisArray = await obtenerTodos('taxis/');
       
       console.log(`EncargadoDashboard: Procesando ${taxisArray.length} taxis para el usuario ${userId}`);
       
@@ -103,12 +92,12 @@ const EncargadoDashboard: React.FC<EncargadoDashboardProps> = ({ navigation }) =
     fetchTaxis();
   }, [fetchTaxis]);
 
-  const navigateToIngresosGuardia = () => {
-    navigation.navigate('IngresosGuardia');
+  const navigateToIngresosGuardia = (taxiId?: number) => {
+    navigation.navigate('IngresosGuardia', { taxiId });
   };
 
-  const navigateToGastos = () => {
-    navigation.navigate('Gastos'); // Nueva navegación a Gastos
+  const navigateToGastos = (taxiId?: number) => {
+    navigation.navigate('Gastos', { taxiId });
   };
 
   const renderTaxiItem = ({ item }: { item: Taxi }) => (
@@ -131,6 +120,33 @@ const EncargadoDashboard: React.FC<EncargadoDashboardProps> = ({ navigation }) =
       />
       <CustomCard.Content>
         <Text style={styles.taxiText}>Kilometraje: {item.kilometraje_actual}</Text>
+        
+        <View style={styles.cardButtonContainer}>
+          <CustomButton 
+            title="Ver Ingresos" 
+            onPress={() => navigateToIngresosGuardia(item.id_taxi)}
+            variant="success"
+            icon="cash"
+            size="small"
+            style={styles.cardButton}
+          />
+          <CustomButton 
+            title="Ver Gastos" 
+            onPress={() => navigateToGastos(item.id_taxi)}
+            variant="danger"
+            icon="receipt"
+            size="small"
+            style={styles.cardButton}
+          />
+        </View>
+        <CustomButton
+          title="Ver Mantenimientos"
+          onPress={() => navigation.navigate('Mantenimientos', { taxiId: item.id_taxi })}
+          variant="primary"
+          icon="construct"
+          size="small"
+          style={{ marginHorizontal: 5, marginTop: 10 }}
+        />
       </CustomCard.Content>
     </CustomCard>
   );
@@ -187,28 +203,12 @@ const EncargadoDashboard: React.FC<EncargadoDashboardProps> = ({ navigation }) =
       <Text style={styles.title}>Bienvenido, Encargado</Text>
       <View style={styles.buttonContainer}>
         <CustomButton 
-          title="Ver Ingresos" 
-          onPress={navigateToIngresosGuardia}
-          variant="success"
-          icon="cash"
-          size="small"
-          style={styles.dashboardButton}
-        />
-        <CustomButton 
-          title="Ver Gastos" 
-          onPress={navigateToGastos}
-          variant="danger"
-          icon="receipt"
-          size="small"
-          style={styles.dashboardButton}
-        />
-        <CustomButton 
           title="Cerrar Sesión" 
           onPress={handleLogout}
           variant="secondary"
           icon="log-out"
           size="small"
-          style={styles.dashboardButton}
+          style={styles.dashboardButtonLogout}
         />
       </View>
 
@@ -288,6 +288,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   dashboardButton: {
+    flex: 1,
+    marginHorizontal: 5,
+  },
+  dashboardButtonLogout: {
+    flex: 1,
+    marginHorizontal: 5,
+  },
+  cardButtonContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 15,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#eee',
+  },
+  cardButton: {
     flex: 1,
     marginHorizontal: 5,
   },

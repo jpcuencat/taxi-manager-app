@@ -29,7 +29,7 @@ const CustomButton: React.FC<CustomButtonProps> = ({
   fullWidth = false,
 }) => {
   const getButtonStyle = () => {
-    const baseStyle = [styles.button, styles[`button_${size}`]];
+    const baseStyle: ViewStyle[] = [styles.button, styles[`button_${size}`]];
     
     if (fullWidth) {
       baseStyle.push(styles.fullWidth);
@@ -49,7 +49,7 @@ const CustomButton: React.FC<CustomButtonProps> = ({
   };
 
   const getTextStyle = () => {
-    const baseStyle = [styles.text, styles[`text_${size}`]];
+    const baseStyle: TextStyle[] = [styles.text, styles[`text_${size}`]];
     
     if (disabled || loading) {
       baseStyle.push(styles.disabledText);

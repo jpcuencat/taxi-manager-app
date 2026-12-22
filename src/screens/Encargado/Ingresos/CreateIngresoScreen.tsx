@@ -8,14 +8,19 @@ import { View, Text, StyleSheet, FlatList, ActivityIndicator, Alert, RefreshCont
 import { Picker } from '@react-native-picker/picker'; // Para el selector de taxis
 import DateTimePicker from '@react-native-community/datetimepicker'; // Para el selector de fecha
 import api from '../../../services/api'; // Ajusta la ruta si es necesario
+import { obtenerTodos } from '../../../services/paginacion';
+import { formatLocalDate, parseLocalDate } from '../../../utils/date';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StackNavigationProp } from '@react-navigation/stack';
+import { RouteProp } from '@react-navigation/native';
+import { mensajeDeError } from '../../../services/errorHandler';
 import { RootStackParamList } from '../../../../App';
 
 type CreateIngresoScreenNavigationProp = StackNavigationProp<RootStackParamList, 'CreateIngreso'>;
 
 interface CreateIngresoScreenProps {
   navigation: CreateIngresoScreenNavigationProp;
+  route: RouteProp<RootStackParamList, 'CreateIngreso'>;
 }
 
 interface Taxi {
@@ -40,10 +45,12 @@ const sanitizeText = (text: string | null | undefined): string => {
   return text;
 };
 
-const CreateIngresoScreen: React.FC<CreateIngresoScreenProps> = ({ navigation }) => {
-  const [taxiId, setTaxiId] = useState<number | null>(null);
-  const [fechaPago, setFechaPago] = useState<Date>(new Date());
-  const [monto, setMonto] = useState<string>('');
+const CreateIngresoScreen: React.FC<CreateIngresoScreenProps> = ({ navigation, route }) => {
+  // Si llega un ingreso rechazado, el formulario lo corrige en vez de crear uno nuevo
+  const original = route.params?.ingreso;
+  const [taxiId, setTaxiId] = useState<number | null>(original?.id_taxi ?? null);
+  const [fechaPago, setFechaPago] = useState<Date>(original ? parseLocalDate(original.fecha_pago) : new Date());
+  const [monto, setMonto] = useState<string>(original?.monto ?? '');
   const [taxis, setTaxis] = useState<Taxi[]>([]);
   const [loadingTaxis, setLoadingTaxis] = useState<boolean>(true);
   const [loadingSubmit, setLoadingSubmit] = useState<boolean>(false);
@@ -57,31 +64,20 @@ const CreateIngresoScreen: React.FC<CreateIngresoScreenProps> = ({ navigation })
         const userId = await AsyncStorage.getItem('userId');
         console.log('CreateIngresoScreen: userId obtenido:', userId);
         
-        const response = await api.get('taxis/');
-        console.log('CreateIngresoScreen: respuesta de API recibida:', response.data);
-        
-        // El backend devuelve datos paginados: {results: [array], count, next, previous}
-        const taxisArray = response.data.results || response.data;
-        
-        // Verificar que tengamos un array para procesar
-        if (!Array.isArray(taxisArray)) {
-          console.error('CreateIngresoScreen: No se encontró array de taxis:', response.data);
-          Alert.alert('Error', 'Formato de datos de taxis incorrecto del servidor.');
-          return;
-        }
+        const taxisArray = await obtenerTodos('taxis/');
         
         console.log(`CreateIngresoScreen: Procesando ${taxisArray.length} taxis para el usuario ${userId}`);
         
         // Filtrar solo los taxis asignados al encargado logueado
         const filteredTaxis = taxisArray.filter((taxi: any) => {
-          const isAssigned = taxi.id_encargado_asociado === parseInt(userId || '0');
+          const isAssigned = taxi.id_encargado_asociado === parseInt(userId || '0') || taxi.id_taxi === original?.id_taxi;
           console.log(`CreateIngresoScreen: Taxi ${taxi.placa} - encargado: ${taxi.id_encargado_asociado}, userId: ${userId}, asignado: ${isAssigned}`);
           return isAssigned;
         });
         
         console.log('CreateIngresoScreen: taxis filtrados:', filteredTaxis.length);
         setTaxis(filteredTaxis);
-        if (filteredTaxis.length > 0) {
+        if (!original && filteredTaxis.length > 0) {
           setTaxiId(filteredTaxis[0].id_taxi); // Seleccionar el primer taxi por defecto
           console.log('CreateIngresoScreen: primer taxi seleccionado:', filteredTaxis[0].id_taxi);
         }
@@ -122,7 +118,7 @@ const CreateIngresoScreen: React.FC<CreateIngresoScreenProps> = ({ navigation })
         return;
       }
 
-      const formattedDate = fechaPago.toISOString().split('T')[0]; // Formato YYYY-MM-DD
+      const formattedDate = formatLocalDate(fechaPago); // Formato YYYY-MM-DD
 
       const data = {
         id_taxi: taxiId,
@@ -132,12 +128,16 @@ const CreateIngresoScreen: React.FC<CreateIngresoScreenProps> = ({ navigation })
         id_encargado_registro: parseInt(userId),
       };
 
-      await api.post('ingresos-guardia/', data);
-      Alert.alert('Éxito', 'Ingreso de guardia registrado exitosamente.');
+      if (original) {
+        await api.patch(`ingresos-guardia/${original.id_ingreso_guardia}/`, data);
+      } else {
+        await api.post('ingresos-guardia/', data);
+      }
+      Alert.alert('Éxito', original ? 'Ingreso corregido y reenviado.' : 'Ingreso de guardia registrado exitosamente.');
       navigation.goBack(); // Volver a la pantalla anterior (lista de ingresos)
     } catch (error: any) {
       console.error('Error al registrar ingreso:', error.response?.data || error.message);
-      Alert.alert('Error', 'No se pudo registrar el ingreso. ' + (error.response?.data?.detail || 'Inténtalo de nuevo.'));
+      Alert.alert('Error', 'No se pudo guardar el ingreso. ' + mensajeDeError(error, 'Inténtalo de nuevo.'));
       if (error.response?.status === 401) {
          // Si hay 401 aquí, es porque el refresh token falló o la sesión expiró totalmente.
          // Redirigir a login.
@@ -185,7 +185,10 @@ const CreateIngresoScreen: React.FC<CreateIngresoScreenProps> = ({ navigation })
       style={{ flex: 1 }}
     >
       <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.title}>Registrar Nuevo Ingreso de Guardia</Text>
+        <Text style={styles.title}>{original ? 'Corregir Ingreso de Guardia' : 'Registrar Nuevo Ingreso de Guardia'}</Text>
+        {original?.comentarios_verificacion && (
+          <Text style={styles.errorText}>Motivo del rechazo: {original.comentarios_verificacion}</Text>
+        )}
 
       <Text style={styles.label}>Seleccionar Taxi:</Text>
       <View style={styles.pickerContainer}>
@@ -234,7 +237,7 @@ const CreateIngresoScreen: React.FC<CreateIngresoScreenProps> = ({ navigation })
      
 
       <CustomButton
-        title={loadingSubmit ? "Registrando..." : "Registrar Ingreso"}
+        title={loadingSubmit ? "Guardando..." : original ? "Corregir y reenviar" : "Registrar Ingreso"}
         onPress={handleCreateIngreso}
         disabled={loadingSubmit}
         variant="success"

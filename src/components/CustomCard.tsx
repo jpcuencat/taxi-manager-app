@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
   actions_right: {
     justifyContent: 'flex-end',
   },
-  actions_space_between: {
+  'actions_space-between': {
     justifyContent: 'space-between',
   },
 });

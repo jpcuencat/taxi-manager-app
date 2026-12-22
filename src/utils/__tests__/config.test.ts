@@ -11,9 +11,9 @@ describe('Config', () => {
     });
 
     it('should have TIMEOUT defined as number', () => {
-      expect(CONFIG.TIMEOUT).toBeDefined();
-      expect(typeof CONFIG.TIMEOUT).toBe('number');
-      expect(CONFIG.TIMEOUT).toBeGreaterThan(0);
+      expect(CONFIG.API_TIMEOUT).toBeDefined();
+      expect(typeof CONFIG.API_TIMEOUT).toBe('number');
+      expect(CONFIG.API_TIMEOUT).toBeGreaterThan(0);
     });
 
     it('should have DEBUG_MODE defined as boolean', () => {
@@ -49,7 +49,7 @@ describe('Config', () => {
     it('should handle development environment', () => {
       // Test that config can handle different environments
       expect(CONFIG).toHaveProperty('API_BASE_URL');
-      expect(CONFIG).toHaveProperty('TIMEOUT');
+      expect(CONFIG).toHaveProperty('API_TIMEOUT');
       expect(CONFIG).toHaveProperty('DEBUG_MODE');
       expect(CONFIG).toHaveProperty('STORAGE_KEYS');
     });

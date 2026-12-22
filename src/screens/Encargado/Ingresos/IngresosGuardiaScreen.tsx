@@ -2,15 +2,17 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, FlatList, ActivityIndicator, Alert, RefreshControl, TouchableOpacity } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import api from '../../../services/api';
+import { obtenerTodos } from '../../../services/paginacion';
+import { CONFIG } from '../../../utils/config';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { StackNavigationProp } from '@react-navigation/stack';
 import { RootStackParamList } from '../../../../App';
 import { Ionicons } from '@expo/vector-icons';
 import { CustomCard, CustomButton, useToast } from '../../../components';
+import { RouteProp } from '@react-navigation/native';
 
 // Definición de tipos para los datos del ingreso de guardia
-interface IngresoGuardia {
+export interface IngresoGuardia {
   id_ingreso_guardia: number;
   id_taxi: number;
   taxi_placa: string; // Asumiendo que el serializer devuelve la placa
@@ -19,15 +21,19 @@ interface IngresoGuardia {
   estado_verificacion: 'pendiente' | 'aprobado' | 'rechazado';
   id_encargado_registro: number;
   encargado_nombre: string; // Nombre del encargado
+  comentarios_verificacion: string | null;
 }
 
 type IngresosGuardiaScreenNavigationProp = StackNavigationProp<RootStackParamList, 'IngresosGuardia'>;
+type IngresosGuardiaScreenRouteProp = RouteProp<RootStackParamList, 'IngresosGuardia'>;
 
 interface IngresosGuardiaScreenProps {
   navigation: IngresosGuardiaScreenNavigationProp;
+  route: IngresosGuardiaScreenRouteProp;
 }
 
-const IngresosGuardiaScreen: React.FC<IngresosGuardiaScreenProps> = ({ navigation }) => {
+const IngresosGuardiaScreen: React.FC<IngresosGuardiaScreenProps> = ({ navigation, route }) => {
+  const { taxiId } = route.params || {};
   const [ingresos, setIngresos] = useState<IngresoGuardia[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -39,47 +45,14 @@ const IngresosGuardiaScreen: React.FC<IngresosGuardiaScreenProps> = ({ navigatio
     setLoading(true);
     setError(null);
     try {
-      console.log('IngresosGuardiaScreen: Iniciando fetchIngresos...');
-      
-      const userId = await AsyncStorage.getItem('userId');
-      console.log('IngresosGuardiaScreen: userId obtenido:', userId);
-      
-      const response = await api.get('ingresos-guardia/');
-      console.log('IngresosGuardiaScreen: respuesta de API recibida:', response.data);
-      
-      // El backend devuelve datos paginados: {results: [array], count, next, previous}
-      const ingresosArray = response.data.results || response.data;
-      
-      // Verificar que tengamos un array para procesar
-      if (!Array.isArray(ingresosArray)) {
-        console.error('IngresosGuardiaScreen: No se encontró array de ingresos:', response.data);
-        setError('Formato de datos incorrecto del servidor.');
-        return;
-      }
-      
-      console.log(`IngresosGuardiaScreen: Procesando ${ingresosArray.length} ingresos para el usuario ${userId}`);
-      console.log('IngresosGuardiaScreen: Muestra de ingresos SIN FILTRAR (primeros 3):', JSON.stringify(ingresosArray.slice(0, 3), null, 2));
-      
-      // Filtrar solo los ingresos del encargado logueado
-      const filteredIngresos = ingresosArray.filter((ingreso: IngresoGuardia) => {
-        const isOwner = ingreso.id_encargado_registro === parseInt(userId || '0');
-        console.log(`IngresosGuardiaScreen: Ingreso ${ingreso.id_ingreso_guardia} (${ingreso.taxi_placa}) - registrado por: ${ingreso.id_encargado_registro}, userId: ${userId}, es propietario: ${isOwner}`);
-        return isOwner;
-      });
-      
-      console.log('IngresosGuardiaScreen: ingresos filtrados:', filteredIngresos.length);
-      
-      if (filteredIngresos.length === 0) {
-        console.warn('IngresosGuardiaScreen: ⚠️  No se encontraron ingresos para este usuario.');
-        console.log('IngresosGuardiaScreen: Verificar que el usuario tenga ingresos registrados en la base de datos.');
-        console.log('IngresosGuardiaScreen: UserId actual:', userId);
-        console.log('IngresosGuardiaScreen: Total de ingresos sin filtrar:', ingresosArray.length);
-      } else {
-        console.log('IngresosGuardiaScreen: ✅ Se encontraron ingresos para mostrar:', filteredIngresos.length);
-      }
-      
-      console.log('IngresosGuardiaScreen: datos completos de ingresos filtrados:', JSON.stringify(filteredIngresos.slice(0, 2), null, 2)); // Solo los primeros 2 para no saturar logs
-      setIngresos(filteredIngresos);
+      const userId = await AsyncStorage.getItem(CONFIG.STORAGE_KEYS.USER_ID);
+      const todos = await obtenerTodos<IngresoGuardia>('ingresos-guardia/');
+
+      // Solo los del encargado logueado y, opcionalmente, los de un taxi específico
+      setIngresos(todos.filter((ingreso) =>
+        ingreso.id_encargado_registro === parseInt(userId || '0') &&
+        (!taxiId || ingreso.id_taxi === taxiId)
+      ));
     } catch (err: any) {
       console.error('Error al cargar ingresos de guardia:', err.response?.data || err.message);
       setError('No se pudieron cargar los ingresos. Por favor, inténtalo de nuevo.');
@@ -92,7 +65,7 @@ const IngresosGuardiaScreen: React.FC<IngresosGuardiaScreenProps> = ({ navigatio
       setLoading(false);
       setRefreshing(false);
     }
-  }, [navigation]);
+  }, [navigation, taxiId]);
 
   useEffect(() => {
     // Al cargar la pantalla o regresar a ella, recargar los ingresos
@@ -137,6 +110,18 @@ const IngresosGuardiaScreen: React.FC<IngresosGuardiaScreenProps> = ({ navigatio
         ]}>
           Estado: {item.estado_verificacion}
         </Text>
+        {item.estado_verificacion === 'rechazado' && item.comentarios_verificacion && (
+          <Text style={styles.motivoRechazo}>Motivo: {item.comentarios_verificacion}</Text>
+        )}
+        {item.estado_verificacion === 'rechazado' && (
+          <CustomButton
+            title="Corregir y reenviar"
+            onPress={() => navigation.navigate('CreateIngreso', { ingreso: item })}
+            icon="create"
+            size="small"
+            style={{ marginTop: 10 }}
+          />
+        )}
       </CustomCard.Content>
     </CustomCard>
   );
@@ -181,7 +166,9 @@ const IngresosGuardiaScreen: React.FC<IngresosGuardiaScreenProps> = ({ navigatio
       end={{ x: 1, y: 0.5 }}
       style={styles.container}
     >
-      <Text style={styles.title}>Mis Ingresos de Guardia</Text>
+      <Text style={styles.title}>
+        {taxiId ? `Ingresos de Guardia - Taxi ${ingresos[0]?.taxi_placa || taxiId}` : 'Mis Ingresos de Guardia'}
+      </Text>
       <FlatList
         data={ingresos}
         keyExtractor={(item) => item.id_ingreso_guardia.toString()}
@@ -240,6 +227,11 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold',
     marginTop: 5,
+  },
+  motivoRechazo: {
+    fontSize: 15,
+    color: '#dc3545',
+    marginTop: 4,
   },
   emptyText: {
     textAlign: 'center',

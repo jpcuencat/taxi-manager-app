@@ -1,8 +1,10 @@
 // config.ts
 // Utiliza las variables de entorno definidas en .env
 // La IP se configura automáticamente desde el archivo .env
-// export const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://172.17.65.203:8000/api/';
-export const API_BASE_URL = 'http://192.168.1.158:8000/api/';
+// (usa `npm run change-ip <ip>` para cambiarla y reinicia Metro)
+const API_HOST = process.env.EXPO_PUBLIC_API_HOST || 'localhost';
+const API_PORT = process.env.EXPO_PUBLIC_API_PORT || '8000';
+export const API_BASE_URL = `http://${API_HOST}:${API_PORT}/api/`;
 
 // Configuración completa de la aplicación
 export const CONFIG = {

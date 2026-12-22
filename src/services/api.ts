@@ -25,9 +25,13 @@ const api = axios.create({
 // Interceptor para añadir el token de acceso a cada solicitud
 api.interceptors.request.use(
   async (config) => {
-    const accessToken = await AsyncStorage.getItem(CONFIG.STORAGE_KEYS.ACCESS_TOKEN);
-    if (accessToken) {
-      config.headers.Authorization = `Bearer ${accessToken}`;
+    try {
+      const accessToken = await AsyncStorage.getItem(CONFIG.STORAGE_KEYS.ACCESS_TOKEN);
+      if (accessToken) {
+        config.headers.Authorization = `Bearer ${accessToken}`;
+      }
+    } catch (error) {
+      console.error('Error getting access token:', error);
     }
     return config;
   },
@@ -51,10 +55,9 @@ api.interceptors.response.use(
       try {
         const refreshToken = await AsyncStorage.getItem(CONFIG.STORAGE_KEYS.REFRESH_TOKEN);
         if (!refreshToken) {
-          // No hay refresh token, redirigir al login
-          // NOTA: En una app real, esto requeriría un mecanismo para acceder a la navegación global
-          // (ej. un contexto de autenticación o un manejador de eventos global).
-          // Por ahora, solo lanzamos el error para que la pantalla de login se muestre.
+          // Sin refresh token la sesión no se puede recuperar: limpiarla y avisar
+          await AsyncStorage.clear();
+          onUnauthorized?.();
           return Promise.reject(error);
         }
 
