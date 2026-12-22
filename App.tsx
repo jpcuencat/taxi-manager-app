@@ -16,6 +16,8 @@ import AdminTaxisScreen from './src/screens/Admin/AdminTaxisScreen';
 import AdminUsuariosScreen from './src/screens/Admin/AdminUsuariosScreen';
 import TaxiFormScreen from './src/screens/Admin/TaxiFormScreen';
 import UsuarioFormScreen from './src/screens/Admin/UsuarioFormScreen';
+import MiCuentaScreen from './src/screens/Auth/MiCuentaScreen';
+import RecuperarScreen from './src/screens/Auth/RecuperarScreen';
 import LoginScreen from './src/screens/Auth/LoginScreen';
 import CreateGastoScreen from './src/screens/Encargado/CreateGastoScreen';
 import CreateIngresoScreen from './src/screens/Encargado/CreateIngresoScreen';
@@ -51,6 +53,8 @@ const Pantallas = () => {
     <NavigationContainer ref={navigationRef} documentTitle={{ formatter: () => 'Taxi Manager' }}>
       <Stack.Navigator initialRouteName={(user && INICIO_POR_ROL[user.rol]) ?? 'Login'} screenOptions={opciones}>
         <Stack.Screen name="Login" component={LoginScreen} options={sinEncabezado} />
+        <Stack.Screen name="Recuperar" component={RecuperarScreen} options={{ title: 'Recuperar contraseña' }} />
+        <Stack.Screen name="MiCuenta" component={MiCuentaScreen} options={{ title: 'Mi cuenta' }} />
         <Stack.Screen name="EncargadoDashboard" component={EncargadoDashboard} options={sinEncabezado} />
         <Stack.Screen
           name="Registros"

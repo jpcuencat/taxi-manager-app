@@ -92,6 +92,14 @@ const LoginScreen: React.FC<PropsPantalla<'Login'>> = ({ navigation }) => {
             error={error}
           />
           <CustomButton title="Entrar" onPress={entrar} loading={entrando} />
+          <CustomButton
+            title="¿Olvidaste tu contraseña?"
+            onPress={() => navigation.navigate('Recuperar', { usuario: username.trim() })}
+            variant="secondary"
+            size="small"
+            disabled={entrando}
+            style={styles.olvido}
+          />
           {lento && (
             <Text style={styles.aviso} accessibilityLiveRegion="polite">
               El servidor se está activando. Puede tardar un minuto; no cierres la app.
@@ -115,6 +123,7 @@ const styles = StyleSheet.create({
     fontSize: letra.cuerpo, color: colores.sobreTintaSuave, textAlign: 'center',
     marginTop: espacio.xs, marginBottom: espacio.xxl,
   },
+  olvido: { marginTop: espacio.m, borderColor: 'transparent' },
   aviso: { fontSize: letra.cuerpo, color: colores.textoSuave, textAlign: 'center', marginTop: espacio.m },
   tarjeta: {
     width: '100%', maxWidth: 420, backgroundColor: colores.superficie, borderRadius: radio.l,

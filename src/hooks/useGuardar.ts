@@ -24,7 +24,9 @@ export const useGuardar = (ruta: string, id?: number) => {
   const [guardando, setGuardando] = useState<boolean>(false);
   const [errores, setErrores] = useState<Errores>({});
 
-  const guardar = async (datos: object, validacion: Validacion, exito: string) => {
+  const guardar = async (
+    datos: object, validacion: Validacion, exito: string, alGuardar?: (respuesta: any) => Promise<void>,
+  ) => {
     setErrores(comoErrores(validacion));
     if (Object.values(validacion).some(Boolean)) {
       showToast(REVISAR, 'error');
@@ -32,8 +34,8 @@ export const useGuardar = (ruta: string, id?: number) => {
     }
     setGuardando(true);
     try {
-      if (id) await api.patch(`${ruta}/${id}/`, datos);
-      else await api.post(`${ruta}/`, datos);
+      const { data } = id ? await api.patch(`${ruta}/${id}/`, datos) : await api.post(`${ruta}/`, datos);
+      await alGuardar?.(data);
       showToast(exito);
       navigation.goBack();
     } catch (err) {

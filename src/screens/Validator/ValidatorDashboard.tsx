@@ -95,6 +95,7 @@ const ValidatorDashboard: React.FC<PropsPantalla<'ValidatorDashboard'>> = ({ nav
         titulo="Por revisar"
         onVolver={desdeAdmin ? navigation.goBack : undefined}
         onSalir={desdeAdmin ? undefined : salir}
+        onCuenta={desdeAdmin ? undefined : () => navigation.navigate('MiCuenta')}
       />
       <Pestanas
         opciones={TIPOS.map((t) => ({ ...t, cantidad: pendientes?.[t.valor].length }))}

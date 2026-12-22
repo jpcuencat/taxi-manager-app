@@ -97,7 +97,12 @@ const EncargadoDashboard: React.FC<PropsPantalla<'EncargadoDashboard'>> = ({ nav
 
   return (
     <Fondo>
-      <Portada saludo="Hola," titulo={user?.first_name || user?.username || 'Encargado'} onSalir={salir} />
+      <Portada
+        saludo="Hola,"
+        titulo={user?.first_name || user?.username || 'Encargado'}
+        onSalir={salir}
+        onCuenta={() => navigation.navigate('MiCuenta')}
+      />
       {contenido()}
     </Fondo>
   );

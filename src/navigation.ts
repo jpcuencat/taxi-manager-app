@@ -5,6 +5,8 @@ import type { Estado, Gasto, IngresoGuardia, Mantenimiento, Rol, Taxi, TipoRegis
 
 export type RootStackParamList = {
   Login: undefined;
+  Recuperar: { usuario?: string } | undefined;
+  MiCuenta: undefined;
   EncargadoDashboard: undefined;
   Registros: { tipo?: TipoRegistro; taxiId?: number; placa?: string; estado?: Estado } | undefined;
   // Con el registro original, el formulario corrige un rechazado

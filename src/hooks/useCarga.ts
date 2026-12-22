@@ -1,5 +1,5 @@
 // src/hooks/useCarga.ts
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { mensajeDeError } from '../services/errorHandler';
 
@@ -9,14 +9,19 @@ export const useCarga = <T,>(pedir: () => Promise<T>) => {
   const [error, setError] = useState<string | null>(null);
   const [refrescando, setRefrescando] = useState<boolean>(false);
 
+  const ultima = useRef(0);
+
   const cargar = useCallback(async () => {
+    // Si llega tarde la respuesta de una petición anterior, se descarta
+    const turno = ++ultima.current;
     setError(null);
     try {
-      setDatos(await pedir());
+      const nuevos = await pedir();
+      if (turno === ultima.current) setDatos(nuevos);
     } catch (err) {
-      setError(mensajeDeError(err, 'No se pudieron cargar los datos. Inténtalo de nuevo.'));
+      if (turno === ultima.current) setError(mensajeDeError(err, 'No se pudieron cargar los datos. Inténtalo de nuevo.'));
     } finally {
-      setRefrescando(false);
+      if (turno === ultima.current) setRefrescando(false);
     }
   }, [pedir]);
 

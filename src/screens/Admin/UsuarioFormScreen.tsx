@@ -1,10 +1,13 @@
 // src/screens/Admin/UsuarioFormScreen.tsx
 import React, { useState } from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
-import { Campo, Formulario, Selector } from '../../components';
+import { Campo, CustomButton, Formulario, Hoja, Selector } from '../../components';
 import { useAuth } from '../../contexts/AuthContext';
+import { useToast } from '../../contexts/ToastContext';
 import { useGuardar } from '../../hooks/useGuardar';
 import { PropsPantalla } from '../../navigation';
+import api from '../../services/api';
+import { mensajeDeError } from '../../services/errorHandler';
 import { colores, espacio, letra } from '../../theme';
 import type { Rol } from '../../types';
 
@@ -27,6 +30,21 @@ const UsuarioFormScreen: React.FC<PropsPantalla<'UsuarioForm'>> = ({ route }) =>
   const [rol, setRol] = useState<Rol>(usuario?.rol ?? 'encargado');
   const [activo, setActivo] = useState<boolean>(usuario?.is_active ?? true);
   const [password, setPassword] = useState<string>('');
+
+  const { showToast } = useToast();
+  const [generando, setGenerando] = useState<boolean>(false);
+  const [codigo, setCodigo] = useState<{ codigo: string; horas: number } | null>(null);
+
+  const generarCodigo = async () => {
+    setGenerando(true);
+    try {
+      setCodigo((await api.post(`usuarios/${usuario?.id}/codigo/`)).data);
+    } catch (err) {
+      showToast(mensajeDeError(err, 'No se pudo generar el código. Inténtalo de nuevo.'), 'error');
+    } finally {
+      setGenerando(false);
+    }
+  };
 
   const enviar = () => guardar(
     {
@@ -53,16 +71,33 @@ const UsuarioFormScreen: React.FC<PropsPantalla<'UsuarioForm'>> = ({ route }) =>
         etiqueta="Usuario para entrar" value={username} onChangeText={setUsername} autoCapitalize="none"
         autoCorrect={false} ayuda="Sin espacios. Ej: jperez" error={errores.username}
       />
-      <Campo
+      {!esPropio && <Campo
         etiqueta={usuario ? 'Nueva contraseña (opcional)' : 'Contraseña'} value={password} onChangeText={setPassword}
         secureTextEntry autoCapitalize="none" autoComplete="new-password"
         ayuda={usuario ? 'Déjala vacía para conservar la actual.' : 'Mínimo 8 caracteres, no solo números.'}
         error={errores.password}
-      />
+      />}
       <Campo
         etiqueta="Correo (opcional)" value={email} onChangeText={setEmail} autoCapitalize="none"
-        keyboardType="email-address" error={errores.email}
+        keyboardType="email-address" ayuda="Aquí llega el código si olvida su contraseña." error={errores.email}
       />
+      {!!usuario && !esPropio && (
+        <CustomButton
+          title="Generar código de recuperación" onPress={generarCodigo} loading={generando}
+          variant="secondary" icon="key-outline" style={styles.generar}
+        />
+      )}
+      <Hoja visible={!!codigo} titulo="Código de recuperación" onCerrar={() => setCodigo(null)}>
+        <Text style={styles.codigo} selectable>{codigo?.codigo}</Text>
+        <Text style={styles.explicacion}>
+          Dáselo solo a {usuario?.first_name || usuario?.username}, por teléfono o mensaje. En la pantalla de entrada
+          debe tocar «¿Olvidaste tu contraseña?» y luego «Ya tengo un código».
+        </Text>
+        <Text style={styles.explicacion}>
+          Sirve una sola vez y vence en {codigo?.horas} horas. No se volverá a mostrar.
+        </Text>
+        <CustomButton title="Listo" onPress={() => setCodigo(null)} />
+      </Hoja>
       {!esPropio && (
         <>
           <Selector etiqueta="Rol" valor={rol} opciones={ROLES} onCambio={setRol} error={errores.rol} />
@@ -86,6 +121,12 @@ const UsuarioFormScreen: React.FC<PropsPantalla<'UsuarioForm'>> = ({ route }) =>
 };
 
 const styles = StyleSheet.create({
+  generar: { marginBottom: espacio.xl },
+  codigo: {
+    fontSize: letra.cifra, fontWeight: '800', letterSpacing: 2, color: colores.texto, textAlign: 'center',
+    marginVertical: espacio.l,
+  },
+  explicacion: { fontSize: letra.cuerpo, lineHeight: 24, color: colores.texto, marginBottom: espacio.l },
   fila: { flexDirection: 'row', alignItems: 'center', gap: espacio.m, minHeight: 52 },
   textos: { flex: 1 },
   etiqueta: { fontSize: letra.cuerpo, fontWeight: '700', color: colores.texto },

@@ -14,11 +14,12 @@ interface PortadaProps {
   saludo: string;
   titulo: string;
   onSalir?: () => void;
+  onCuenta?: () => void;
   onVolver?: () => void;
 }
 
 /** Encabezado de las pantallas de inicio de cada rol. */
-export const Portada: React.FC<PortadaProps> = ({ saludo, titulo, onSalir, onVolver }) => {
+export const Portada: React.FC<PortadaProps> = ({ saludo, titulo, onSalir, onCuenta, onVolver }) => {
   const { top } = useSafeAreaInsets();
   return (
     <View style={[styles.portada, { paddingTop: top + espacio.l }]}>
@@ -31,6 +32,16 @@ export const Portada: React.FC<PortadaProps> = ({ saludo, titulo, onSalir, onVol
         <Text style={styles.saludo}>{saludo}</Text>
         <Text style={styles.tituloPortada} accessibilityRole="header">{titulo}</Text>
       </View>
+      {onCuenta && (
+        <Pressable
+          onPress={onCuenta}
+          style={[styles.botonPortada, styles.cuenta]}
+          accessibilityRole="button"
+          accessibilityLabel="Mi cuenta y contraseña"
+        >
+          <Ionicons name="person-outline" size={20} color="#fff" />
+        </Pressable>
+      )}
       {onSalir && (
         <Pressable onPress={onSalir} style={styles.salir} accessibilityRole="button" accessibilityLabel="Cerrar sesión">
           <Ionicons name="log-out-outline" size={20} color="#fff" />
@@ -150,6 +161,7 @@ const styles = StyleSheet.create({
   saludo: { fontSize: letra.cuerpo, color: colores.sobreTintaSuave },
   tituloPortada: { fontSize: letra.portada, fontWeight: '800', color: colores.sobreTinta },
   botonPortada: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  cuenta: { borderRadius: radio.pildora, backgroundColor: colores.tintaSuave },
   salir: {
     flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: espacio.m,
     borderRadius: radio.pildora, backgroundColor: colores.tintaSuave,
