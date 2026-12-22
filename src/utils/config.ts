@@ -29,7 +29,7 @@ export const CONFIG = {
   DEBUG_MODE: process.env.EXPO_PUBLIC_DEBUG_MODE === 'true' || __DEV__,
   
   // Timeouts
-  API_TIMEOUT: 10000, // 10 segundos
+  API_TIMEOUT: __DEV__ ? 10000 : 75000, // El servidor publicado puede tardar un minuto en despertar
   
   // Otras configuraciones
   MAX_RETRY_ATTEMPTS: 3,

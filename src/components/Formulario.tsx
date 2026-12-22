@@ -275,7 +275,7 @@ export const CampoFactura: React.FC<CampoFacturaProps> = ({ valor, onCambio, tie
       const factura = await elegirFactura();
       if (factura) onCambio(factura);
     } catch {
-      showToast('No se pudo abrir la galería.', 'error');
+      showToast('No se pudo usar esa foto. Prueba con otra.', 'error');
     }
   };
   return (

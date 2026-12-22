@@ -1,5 +1,5 @@
 // src/screens/Auth/LoginScreen.tsx
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import axios from 'axios';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,6 +18,16 @@ const LoginScreen: React.FC<PropsPantalla<'Login'>> = ({ navigation }) => {
   const [password, setPassword] = useState<string>('');
   const [entrando, setEntrando] = useState<boolean>(false);
   const [error, setError] = useState<string | undefined>();
+  const [lento, setLento] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!entrando) return;
+    const aviso = setTimeout(() => setLento(true), 6000);
+    return () => {
+      clearTimeout(aviso);
+      setLento(false);
+    };
+  }, [entrando]);
 
   const entrar = async () => {
     if (!username.trim() || !password) {
@@ -82,6 +92,11 @@ const LoginScreen: React.FC<PropsPantalla<'Login'>> = ({ navigation }) => {
             error={error}
           />
           <CustomButton title="Entrar" onPress={entrar} loading={entrando} />
+          {lento && (
+            <Text style={styles.aviso} accessibilityLiveRegion="polite">
+              El servidor se está activando. Puede tardar un minuto; no cierres la app.
+            </Text>
+          )}
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -100,6 +115,7 @@ const styles = StyleSheet.create({
     fontSize: letra.cuerpo, color: colores.sobreTintaSuave, textAlign: 'center',
     marginTop: espacio.xs, marginBottom: espacio.xxl,
   },
+  aviso: { fontSize: letra.cuerpo, color: colores.textoSuave, textAlign: 'center', marginTop: espacio.m },
   tarjeta: {
     width: '100%', maxWidth: 420, backgroundColor: colores.superficie, borderRadius: radio.l,
     padding: espacio.xl, ...sombra,
