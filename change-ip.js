@@ -43,8 +43,8 @@ EXPO_PUBLIC_API_HOST=${newIP}
 # Puerto del backend (normalmente no cambia)
 EXPO_PUBLIC_API_PORT=8000
 
-# Protocolo: http en desarrollo, https en producción
-EXPO_PUBLIC_API_SCHEME=http
+# Protocolo (opcional): por defecto http en desarrollo y https en producción
+# EXPO_PUBLIC_API_SCHEME=https
 
 # Configuración adicional
 EXPO_PUBLIC_DEBUG_MODE=true
