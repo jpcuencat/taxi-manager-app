@@ -1,0 +1,34 @@
+// src/navigation.ts
+import { createNavigationContainerRef } from '@react-navigation/native';
+import type { StackScreenProps } from '@react-navigation/stack';
+import type { Estado, Gasto, IngresoGuardia, Mantenimiento, Rol, Taxi, TipoRegistro, Usuario } from './types';
+
+export type RootStackParamList = {
+  Login: undefined;
+  EncargadoDashboard: undefined;
+  Registros: { tipo?: TipoRegistro; taxiId?: number; placa?: string; estado?: Estado } | undefined;
+  // Con el registro original, el formulario corrige un rechazado
+  CreateIngreso: { taxiId?: number; ingreso?: IngresoGuardia } | undefined;
+  CreateGasto: { taxiId?: number; gasto?: Gasto } | undefined;
+  CreateMantenimiento: { taxiId?: number; mantenimiento?: Mantenimiento } | undefined;
+  ValidatorDashboard: undefined;
+  AdminDashboard: undefined;
+  AdminTaxis: undefined;
+  TaxiForm: { taxi?: Taxi } | undefined;
+  AdminUsuarios: undefined;
+  UsuarioForm: { usuario?: Usuario } | undefined;
+};
+
+export type PropsPantalla<T extends keyof RootStackParamList> = StackScreenProps<RootStackParamList, T>;
+
+export const INICIO_POR_ROL = {
+  administrador: 'AdminDashboard',
+  validador: 'ValidatorDashboard',
+  encargado: 'EncargadoDashboard',
+} as const satisfies Record<Rol, keyof RootStackParamList>;
+
+export const navigationRef = createNavigationContainerRef<RootStackParamList>();
+
+export const irAlLogin = () => {
+  if (navigationRef.isReady()) navigationRef.reset({ index: 0, routes: [{ name: 'Login' }] });
+};

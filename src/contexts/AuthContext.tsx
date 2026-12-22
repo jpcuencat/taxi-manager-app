@@ -50,11 +50,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     try {
       setIsLoading(true);
       
-      const [storedAccessToken, storedRefreshToken, storedUserId, storedUserRole] = await Promise.all([
+      const [storedAccessToken, storedRefreshToken, storedUserId, storedUserRole, storedUserName] = await Promise.all([
         AsyncStorage.getItem(CONFIG.STORAGE_KEYS.ACCESS_TOKEN),
         AsyncStorage.getItem(CONFIG.STORAGE_KEYS.REFRESH_TOKEN),
         AsyncStorage.getItem(CONFIG.STORAGE_KEYS.USER_ID),
         AsyncStorage.getItem(CONFIG.STORAGE_KEYS.USER_ROLE),
+        AsyncStorage.getItem(CONFIG.STORAGE_KEYS.USER_NAME),
       ]);
 
       if (storedAccessToken && storedRefreshToken && storedUserId && storedUserRole) {
@@ -64,7 +65,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         // Crear objeto usuario básico con los datos almacenados
         const userData: User = {
           id: parseInt(storedUserId),
-          username: '', // Se actualizará con datos completos si es necesario
+          username: storedUserName ?? '',
           rol: storedUserRole as User['rol'],
         };
         
@@ -94,6 +95,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         AsyncStorage.setItem(CONFIG.STORAGE_KEYS.REFRESH_TOKEN, newRefreshToken),
         AsyncStorage.setItem(CONFIG.STORAGE_KEYS.USER_ID, userData.id.toString()),
         AsyncStorage.setItem(CONFIG.STORAGE_KEYS.USER_ROLE, userData.rol),
+        AsyncStorage.setItem(CONFIG.STORAGE_KEYS.USER_NAME, userData.first_name || userData.username),
       ]);
 
       // Actualizar estado
@@ -151,6 +153,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         AsyncStorage.removeItem(CONFIG.STORAGE_KEYS.REFRESH_TOKEN),
         AsyncStorage.removeItem(CONFIG.STORAGE_KEYS.USER_ID),
         AsyncStorage.removeItem(CONFIG.STORAGE_KEYS.USER_ROLE),
+        AsyncStorage.removeItem(CONFIG.STORAGE_KEYS.USER_NAME),
       ]);
 
       // Limpiar estado

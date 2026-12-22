@@ -22,6 +22,7 @@ export const CONFIG = {
     REFRESH_TOKEN: 'refreshToken',
     USER_ID: 'userId',
     USER_ROLE: 'userRole',
+    USER_NAME: 'userName',
   },
   
   // Configuración de debug
