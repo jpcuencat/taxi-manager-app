@@ -38,6 +38,18 @@ describe('verificacion', () => {
     }]);
   });
 
+  it('distingue guardia, ahorro y subsidio', async () => {
+    const ingreso = { taxi_placa: 'ABC123', monto: '5.00', fecha_pago: '2026-12-01', cooperativa_nombre: null };
+    mockedApi.get.mockResolvedValueOnce({ data: { next: null, results: [
+      { ...ingreso, id_ingreso_guardia: 1, tipo: 'guardia' },
+      { ...ingreso, id_ingreso_guardia: 2, tipo: 'ahorro' },
+      { ...ingreso, id_ingreso_guardia: 3, tipo: 'subsidio', cooperativa_nombre: 'El Dorado' },
+    ] } });
+    expect((await obtenerRegistros('ingresos-guardia')).map((r) => [r.titulo, r.detalle])).toEqual([
+      ['Ingreso de guardia', null], ['Ahorro', null], ['Subsidio de la cooperativa', 'El Dorado'],
+    ]);
+  });
+
   it('aprueba y rechaza indicando la versión revisada', async () => {
     await aprobarRegistro({ tipo: 'ingresos-guardia', id: 3, version: 'v1' });
     expect(mockedApi.post).toHaveBeenCalledWith('ingresos-guardia/3/aprobar/', { fecha_ultima_actualizacion: 'v1' });

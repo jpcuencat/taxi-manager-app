@@ -2,6 +2,7 @@
 // Formas de los datos que devuelve la API
 export type Rol = 'administrador' | 'validador' | 'encargado';
 export type Estado = 'pendiente' | 'aprobado' | 'rechazado';
+export type TipoIngreso = 'guardia' | 'ahorro' | 'subsidio';
 export type TipoRegistro = 'ingresos-guardia' | 'gastos' | 'mantenimientos';
 
 export interface Taxi {
@@ -12,6 +13,8 @@ export interface Taxi {
   kilometraje_actual: string;
   id_encargado_asociado: number | null;
   id_encargado_asociado_nombre: string | null;
+  cooperativa: number | null;
+  cooperativa_nombre: string | null;
 }
 
 export interface Usuario {
@@ -22,6 +25,30 @@ export interface Usuario {
   email: string;
   rol: Rol;
   is_active: boolean;
+}
+
+export interface Cooperativa {
+  id: number;
+  nombre: string;
+}
+
+/** Fondo de ahorro de un encargado */
+export interface Fondo {
+  encargado: number;
+  nombre: string;
+  /** Aprobado menos lo retirado: lo que se puede sacar */
+  disponible: string;
+  sin_revisar: string;
+  acumulado: string;
+}
+
+export interface Retiro {
+  id: number;
+  encargado: number;
+  motivo: 'devolucion' | 'eventualidad';
+  monto: string;
+  fecha: string;
+  detalle: string;
 }
 
 interface Verificable {
@@ -35,6 +62,9 @@ interface Verificable {
 
 export interface IngresoGuardia extends Verificable {
   id_ingreso_guardia: number;
+  tipo: TipoIngreso;
+  /** Solo en los subsidios */
+  cooperativa_nombre: string | null;
   taxi_placa: string;
   fecha_pago: string;
   monto: string;

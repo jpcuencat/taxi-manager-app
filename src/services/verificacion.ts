@@ -2,7 +2,7 @@
 // Consulta de ingresos, gastos y mantenimientos con una forma común, y su verificación
 import api from './api';
 import { obtenerTodos } from './paginacion';
-import type { Estado, Gasto, IngresoGuardia, Mantenimiento, Registro, TipoRegistro } from '../types';
+import type { Estado, Gasto, IngresoGuardia, Mantenimiento, Registro, TipoIngreso, TipoRegistro } from '../types';
 
 const comun = (r: IngresoGuardia | Gasto | Mantenimiento) => ({
   taxiId: r.id_taxi,
@@ -14,16 +14,22 @@ const comun = (r: IngresoGuardia | Gasto | Mantenimiento) => ({
   original: r,
 });
 
+const TITULO_INGRESO: Record<TipoIngreso, string> = {
+  guardia: 'Ingreso de guardia',
+  ahorro: 'Ahorro',
+  subsidio: 'Subsidio de la cooperativa',
+};
+
 const normalizar: Record<TipoRegistro, (r: any) => Registro> = {
   'ingresos-guardia': (r: IngresoGuardia) => ({
     ...comun(r),
     tipo: 'ingresos-guardia',
     id: r.id_ingreso_guardia,
-    titulo: 'Ingreso de guardia',
+    titulo: TITULO_INGRESO[r.tipo] ?? TITULO_INGRESO.guardia,
     placa: r.taxi_placa,
     monto: r.monto,
     fecha: r.fecha_pago,
-    detalle: null,
+    detalle: r.cooperativa_nombre || null,
     facturaUrl: null,
   }),
   gastos: (r: Gasto) => ({
@@ -52,8 +58,10 @@ const normalizar: Record<TipoRegistro, (r: any) => Registro> = {
 
 export type RegistrosPorTipo = Record<TipoRegistro, Registro[]>;
 
-export const obtenerRegistros = async (tipo: TipoRegistro, estado?: Estado): Promise<Registro[]> => {
-  const registros = await obtenerTodos(`${tipo}/`, estado ? { estado_verificacion: estado } : {});
+export const obtenerRegistros = async (
+  tipo: TipoRegistro, estado?: Estado, filtros: Record<string, unknown> = {},
+): Promise<Registro[]> => {
+  const registros = await obtenerTodos(`${tipo}/`, estado ? { ...filtros, estado_verificacion: estado } : filtros);
   return registros.map(normalizar[tipo]);
 };
 

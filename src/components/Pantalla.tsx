@@ -89,14 +89,14 @@ interface ListadoProps<T> {
     cargar: () => void;
     refrescar: () => void;
   };
-  idDe: (item: T) => number;
+  idDe: (item: T) => number | string;
   renderItem: (item: T) => React.ReactElement;
   vacio: VacioProps;
   /** Texto por el que se puede buscar; sin esto no se muestra el buscador */
   buscarEn?: (item: T) => string;
   encabezado?: React.ReactElement;
-  onAgregar: () => void;
-  etiquetaAgregar: string;
+  onAgregar?: () => void;
+  etiquetaAgregar?: string;
 }
 
 /** Listado con carga, error, estado vacío, búsqueda y botón para agregar. */
@@ -142,9 +142,11 @@ export const Listado = <T,>({
         </View>
       )}
       <View style={styles.flex}>{contenido()}</View>
-      <View style={[styles.pie, { paddingBottom: bottom + espacio.m }]}>
-        <CustomButton title={etiquetaAgregar} onPress={onAgregar} icon="add" />
-      </View>
+      {onAgregar && !!etiquetaAgregar && (
+        <View style={[styles.pie, { paddingBottom: bottom + espacio.m }]}>
+          <CustomButton title={etiquetaAgregar} onPress={onAgregar} icon="add" />
+        </View>
+      )}
     </Fondo>
   );
 };

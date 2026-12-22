@@ -7,10 +7,11 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useCarga } from '../../hooks/useCarga';
 import { useSalir } from '../../hooks/useSalir';
 import { PropsPantalla } from '../../navigation';
+import { obtenerFondo } from '../../services/ahorro';
 import { obtenerTaxisPropios } from '../../services/taxis';
 import { obtenerPorTipo } from '../../services/verificacion';
 import { colores, espacio, letra, radio, sombra } from '../../theme';
-import { formatKm } from '../../utils/formato';
+import { formatKm, formatMonto } from '../../utils/formato';
 
 const ACCIONES = [
   { ruta: 'CreateIngreso', texto: 'Ingreso', icono: 'cash-outline' },
@@ -22,14 +23,16 @@ const EncargadoDashboard: React.FC<PropsPantalla<'EncargadoDashboard'>> = ({ nav
   const { user } = useAuth();
   const salir = useSalir();
   const carga = useCarga(useCallback(async () => {
-    const [taxis, rechazados] = await Promise.all([obtenerTaxisPropios(user?.id), obtenerPorTipo('rechazado')]);
-    return { taxis, porCorregir: Object.values(rechazados).flat().filter((r) => r.encargadoId === user?.id) };
+    const [taxis, rechazados, fondo] = await Promise.all([
+      obtenerTaxisPropios(user?.id), obtenerPorTipo('rechazado'), obtenerFondo(user!.id),
+    ]);
+    return { taxis, ahorro: formatMonto(fondo.acumulado), porCorregir: Object.values(rechazados).flat().filter((r) => r.encargadoId === user?.id) };
   }, [user?.id]));
 
   const contenido = () => {
     if (carga.error) return <ErrorCarga mensaje={carga.error} onReintentar={carga.cargar} />;
     if (!carga.datos) return <Cargando />;
-    const { taxis, porCorregir } = carga.datos;
+    const { taxis, ahorro, porCorregir } = carga.datos;
     return (
       <ScrollView
         contentContainerStyle={styles.contenido}
@@ -71,6 +74,10 @@ const EncargadoDashboard: React.FC<PropsPantalla<'EncargadoDashboard'>> = ({ nav
 
         <CustomCard onPress={() => navigation.navigate('Registros')} etiqueta="Ver mis registros">
           <FilaTarjeta icono="list-outline" titulo="Mis registros" subtitulo="Revisa qué está aprobado o en revisión" flecha />
+        </CustomCard>
+
+        <CustomCard onPress={() => navigation.navigate('Ahorro')} etiqueta={`Mi ahorro: ${ahorro}`}>
+          <FilaTarjeta icono="wallet-outline" titulo="Mi ahorro" subtitulo={ahorro} flecha />
         </CustomCard>
 
         <Text style={styles.seccion} accessibilityRole="header">Mis taxis</Text>

@@ -13,6 +13,10 @@ interface Montos {
 }
 
 export interface Resumen extends Montos {
+  /** Ya incluidos en los ingresos */
+  subsidios: string;
+  /** Fondo de todos los encargados: no forma parte del saldo */
+  ahorro: string;
   sin_revisar: Montos;
   por_taxi: (Montos & { id_taxi: number; placa: string })[];
   por_revisar: number;

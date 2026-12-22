@@ -57,7 +57,8 @@ const AdminDashboard: React.FC<PropsPantalla<'AdminDashboard'>> = ({ navigation 
               </Text>
               {Number(datos.saldo) < 0 && <Text style={styles.nota}>Los gastos y el taller superan a los ingresos.</Text>}
               <View style={styles.detalle}>
-                <Fila texto="Ingresos" monto={formatMonto(datos.ingresos)} />
+                <Fila texto="Guardias" monto={formatMonto(Number(datos.ingresos) - Number(datos.subsidios))} />
+                <Fila texto="Subsidios" monto={formatMonto(datos.subsidios)} />
                 <Fila texto="Gastos" monto={resta(datos.gastos)} />
                 <Fila texto="Taller" monto={resta(datos.mantenimientos)} />
               </View>
@@ -83,11 +84,22 @@ const AdminDashboard: React.FC<PropsPantalla<'AdminDashboard'>> = ({ navigation 
             flecha
           />
         </CustomCard>
+        <CustomCard onPress={() => navigation.navigate('AdminAhorros')} etiqueta={`Ahorro de los encargados: ${formatMonto(datos.ahorro)}`}>
+          <FilaTarjeta
+            icono="wallet-outline"
+            titulo="Ahorro de los encargados"
+            subtitulo={`${formatMonto(datos.ahorro)} · No cuenta en el saldo`}
+            flecha
+          />
+        </CustomCard>
         <CustomCard onPress={() => navigation.navigate('AdminTaxis')} etiqueta={`Taxis: ${datos.taxis}`}>
           <FilaTarjeta icono="car-sport-outline" titulo="Taxis" subtitulo={`${datos.taxis} en total`} flecha />
         </CustomCard>
         <CustomCard onPress={() => navigation.navigate('AdminUsuarios')} etiqueta={`Usuarios: ${datos.usuarios}`}>
           <FilaTarjeta icono="people-outline" titulo="Usuarios" subtitulo={`${datos.usuarios} en total`} flecha />
+        </CustomCard>
+        <CustomCard onPress={() => navigation.navigate('AdminCooperativas')} etiqueta="Cooperativas">
+          <FilaTarjeta icono="business-outline" titulo="Cooperativas" subtitulo="A las que pertenecen los taxis" flecha />
         </CustomCard>
 
         {alDia && datos.por_taxi.length > 0 && (

@@ -1,7 +1,7 @@
 // src/navigation.ts
 import { createNavigationContainerRef } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
-import type { Estado, Gasto, IngresoGuardia, Mantenimiento, Rol, Taxi, TipoRegistro, Usuario } from './types';
+import type { Cooperativa, Estado, Gasto, IngresoGuardia, Mantenimiento, Rol, Taxi, TipoIngreso, TipoRegistro, Usuario } from './types';
 
 export type RootStackParamList = {
   Login: undefined;
@@ -10,7 +10,7 @@ export type RootStackParamList = {
   EncargadoDashboard: undefined;
   Registros: { tipo?: TipoRegistro; taxiId?: number; placa?: string; estado?: Estado } | undefined;
   // Con el registro original, el formulario corrige un rechazado
-  CreateIngreso: { taxiId?: number; ingreso?: IngresoGuardia } | undefined;
+  CreateIngreso: { taxiId?: number; tipo?: TipoIngreso; ingreso?: IngresoGuardia } | undefined;
   CreateGasto: { taxiId?: number; gasto?: Gasto } | undefined;
   CreateMantenimiento: { taxiId?: number; mantenimiento?: Mantenimiento } | undefined;
   ValidatorDashboard: undefined;
@@ -18,6 +18,12 @@ export type RootStackParamList = {
   AdminTaxis: undefined;
   TaxiForm: { taxi?: Taxi } | undefined;
   AdminUsuarios: undefined;
+  AdminCooperativas: undefined;
+  CooperativaForm: { cooperativa?: Cooperativa } | undefined;
+  AdminAhorros: undefined;
+  // Movimientos del fondo de una persona; sin `encargado`, el propio
+  Ahorro: { encargado: number; nombre: string } | undefined;
+  RetiroForm: { encargado: number; nombre: string; disponible: string };
   UsuarioForm: { usuario?: Usuario } | undefined;
 };
 

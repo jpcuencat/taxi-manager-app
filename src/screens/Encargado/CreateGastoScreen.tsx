@@ -37,7 +37,7 @@ const CreateGastoScreen: React.FC<PropsPantalla<'CreateGasto'>> = ({ navigation,
     const [propios, conceptos, ingresos] = await Promise.all([
       obtenerTaxisPropios(user?.id),
       obtenerTodos<Concepto>('conceptos-gasto/'),
-      obtenerTodos<IngresoGuardia>('ingresos-guardia/'),
+      obtenerTodos<IngresoGuardia>('ingresos-guardia/', { tipo: 'guardia' }),
     ]);
     const taxis = opcionesDeTaxi(propios);
     if (original && !taxis.some((o) => o.valor === original.id_taxi)) {
@@ -79,7 +79,7 @@ const CreateGastoScreen: React.FC<PropsPantalla<'CreateGasto'>> = ({ navigation,
         monto: importe === null ? AYUDA_NUMERO : importe <= 0 ? 'Debe ser mayor que cero.' : undefined,
         concepto: conceptoId ? undefined : 'Elige en qué se gastó.',
         id_taxi: taxiId ? undefined : 'Elige el taxi.',
-        id_ingreso_guardia: faltaIngreso ? 'Registra primero un ingreso de este taxi.' : undefined,
+        id_ingreso_guardia: faltaIngreso ? 'Registra primero un ingreso de guardia de este taxi.' : undefined,
       },
       original ? 'Gasto corregido y reenviado' : 'Gasto registrado',
     );

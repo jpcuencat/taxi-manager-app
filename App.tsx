@@ -11,14 +11,19 @@ import { ToastProvider } from './src/contexts/ToastContext';
 import { INICIO_POR_ROL, irAlLogin, navigationRef, RootStackParamList } from './src/navigation';
 import { clearUnauthorizedCallback, setUnauthorizedCallback } from './src/services/api';
 import { colores, letra } from './src/theme';
+import AdminAhorrosScreen from './src/screens/Admin/AdminAhorrosScreen';
+import AdminCooperativasScreen from './src/screens/Admin/AdminCooperativasScreen';
 import AdminDashboard from './src/screens/Admin/AdminDashboard';
 import AdminTaxisScreen from './src/screens/Admin/AdminTaxisScreen';
 import AdminUsuariosScreen from './src/screens/Admin/AdminUsuariosScreen';
+import CooperativaFormScreen from './src/screens/Admin/CooperativaFormScreen';
+import RetiroFormScreen from './src/screens/Admin/RetiroFormScreen';
 import TaxiFormScreen from './src/screens/Admin/TaxiFormScreen';
 import UsuarioFormScreen from './src/screens/Admin/UsuarioFormScreen';
 import MiCuentaScreen from './src/screens/Auth/MiCuentaScreen';
 import RecuperarScreen from './src/screens/Auth/RecuperarScreen';
 import LoginScreen from './src/screens/Auth/LoginScreen';
+import AhorroScreen from './src/screens/Encargado/AhorroScreen';
 import CreateGastoScreen from './src/screens/Encargado/CreateGastoScreen';
 import CreateIngresoScreen from './src/screens/Encargado/CreateIngresoScreen';
 import CreateMantenimientoScreen from './src/screens/Encargado/CreateMantenimientoScreen';
@@ -84,6 +89,19 @@ const Pantallas = () => {
           component={TaxiFormScreen}
           options={({ route }) => ({ title: route.params?.taxi ? 'Editar taxi' : 'Nuevo taxi' })}
         />
+        <Stack.Screen name="AdminCooperativas" component={AdminCooperativasScreen} options={{ title: 'Cooperativas' }} />
+        <Stack.Screen
+          name="CooperativaForm"
+          component={CooperativaFormScreen}
+          options={({ route }) => ({ title: route.params?.cooperativa ? 'Editar cooperativa' : 'Nueva cooperativa' })}
+        />
+        <Stack.Screen name="AdminAhorros" component={AdminAhorrosScreen} options={{ title: 'Ahorros' }} />
+        <Stack.Screen
+          name="Ahorro"
+          component={AhorroScreen}
+          options={({ route }) => ({ title: route.params ? `Ahorro de ${route.params.nombre}` : 'Mi ahorro' })}
+        />
+        <Stack.Screen name="RetiroForm" component={RetiroFormScreen} options={{ title: 'Retirar del ahorro' }} />
         <Stack.Screen name="AdminUsuarios" component={AdminUsuariosScreen} options={{ title: 'Usuarios' }} />
         <Stack.Screen
           name="UsuarioForm"
