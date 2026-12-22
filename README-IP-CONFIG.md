@@ -12,7 +12,7 @@ El proyecto usa un archivo `.env` para gestionar la configuración:
 # .env
 EXPO_PUBLIC_API_HOST=192.168.1.158
 EXPO_PUBLIC_API_PORT=8000
-EXPO_PUBLIC_API_URL=http://${EXPO_PUBLIC_API_HOST}:${EXPO_PUBLIC_API_PORT}/api/
+EXPO_PUBLIC_API_SCHEME=http
 EXPO_PUBLIC_DEBUG_MODE=true
 ```
 

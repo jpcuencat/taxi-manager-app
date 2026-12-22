@@ -84,6 +84,8 @@ const ValidatorDashboard: React.FC<ValidatorDashboardProps> = ({ navigation }) =
       }
       setARechazar(null);
       showToast(err.response?.data?.detail || 'No se pudo completar la acción.', 'error');
+      // El registro cambió mientras se revisaba: mostrar la versión actual
+      if (err.response?.status === 409) cargar();
     } finally {
       setProcesandoId(null);
     }
@@ -124,7 +126,7 @@ const ValidatorDashboard: React.FC<ValidatorDashboardProps> = ({ navigation }) =
           />
           <CustomButton
             title="Aprobar"
-            onPress={() => procesar(item, () => aprobarRegistro(tipo, item.id), 'Registro aprobado')}
+            onPress={() => procesar(item, () => aprobarRegistro(tipo, item), 'Registro aprobado')}
             variant="success"
             icon="checkmark"
             size="small"
@@ -236,7 +238,7 @@ const ValidatorDashboard: React.FC<ValidatorDashboardProps> = ({ navigation }) =
                 title="Rechazar"
                 onPress={() => aRechazar && procesar(
                   aRechazar,
-                  () => rechazarRegistro(tipo, aRechazar.id, motivo.trim()),
+                  () => rechazarRegistro(tipo, aRechazar, motivo.trim()),
                   'Registro rechazado',
                 )}
                 variant="danger"

@@ -14,6 +14,8 @@ export interface RegistroPendiente {
   encargado: string;
   detalle: string | null;
   facturaUrl: string | null;
+  /** Última modificación: identifica la versión que se está revisando */
+  version: string;
 }
 
 const normalizar: Record<TipoRegistro, (r: any) => RegistroPendiente> = {
@@ -26,6 +28,7 @@ const normalizar: Record<TipoRegistro, (r: any) => RegistroPendiente> = {
     encargado: r.encargado_nombre || 'Sin encargado',
     detalle: null,
     facturaUrl: null,
+    version: r.fecha_ultima_actualizacion,
   }),
   gastos: (r) => ({
     id: r.id_gasto,
@@ -36,6 +39,7 @@ const normalizar: Record<TipoRegistro, (r: any) => RegistroPendiente> = {
     encargado: r.encargado_nombre || 'Sin encargado',
     detalle: r.descripcion || null,
     facturaUrl: r.url_factura_adjunta || null,
+    version: r.fecha_ultima_actualizacion,
   }),
   mantenimientos: (r) => ({
     id: r.id_mantenimiento,
@@ -46,6 +50,7 @@ const normalizar: Record<TipoRegistro, (r: any) => RegistroPendiente> = {
     encargado: r.encargado_nombre || 'Sin encargado',
     detalle: r.observaciones || null,
     facturaUrl: r.url_factura_adjunta || null,
+    version: r.fecha_ultima_actualizacion,
   }),
 };
 
@@ -55,8 +60,12 @@ export const obtenerPendientes = async (tipo: TipoRegistro): Promise<RegistroPen
   return registros.map(normalizar[tipo]);
 };
 
-export const aprobarRegistro = (tipo: TipoRegistro, id: number) =>
-  api.post(`${tipo}/${id}/aprobar/`, {});
+// Se envía la versión revisada: el backend responde 409 si el registro cambió entretanto
+export const aprobarRegistro = (tipo: TipoRegistro, registro: RegistroPendiente) =>
+  api.post(`${tipo}/${registro.id}/aprobar/`, { fecha_ultima_actualizacion: registro.version });
 
-export const rechazarRegistro = (tipo: TipoRegistro, id: number, comentarios: string) =>
-  api.post(`${tipo}/${id}/rechazar/`, { comentarios });
+export const rechazarRegistro = (tipo: TipoRegistro, registro: RegistroPendiente, comentarios: string) =>
+  api.post(`${tipo}/${registro.id}/rechazar/`, {
+    comentarios,
+    fecha_ultima_actualizacion: registro.version,
+  });

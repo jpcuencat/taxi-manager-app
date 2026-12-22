@@ -168,8 +168,9 @@ const CreateGastoScreen: React.FC<CreateGastoScreenProps> = ({ navigation, route
                     console.log('CreateGastoScreen: ingresos filtrados:', filteredIngresos.length);
                     setIngresos(filteredIngresos);
                     if (!original && filteredIngresos.length > 0) {
-                        setIngresoId(filteredIngresos[0].id_ingreso_guardia); // Seleccionar el primer ingreso por defecto
-                        console.log('CreateGastoScreen: primer ingreso seleccionado:', filteredIngresos[0].id_ingreso_guardia);
+                        // Seleccionar por defecto el primer ingreso del taxi preseleccionado
+                        const primero = filteredIngresos.find((i: IngresoGuardia) => i.id_taxi === filteredTaxis[0]?.id_taxi);
+                        setIngresoId(primero?.id_ingreso_guardia ?? null);
                     }
                 } else {
                     console.warn('CreateGastoScreen: ⚠️  No se encontró array de ingresos');
@@ -318,6 +319,15 @@ const CreateGastoScreen: React.FC<CreateGastoScreenProps> = ({ navigation, route
         }
     };
 
+    // El backend exige que el gasto y su ingreso sean del mismo taxi
+    const ingresosDelTaxi = ingresos.filter((i) => i.id_taxi === taxiId);
+
+    const cambiarTaxi = (itemValue: number | null) => {
+        const nuevoTaxi = Number(itemValue);
+        setTaxiId(nuevoTaxi);
+        setIngresoId(sinIngreso ? null : ingresos.find((i) => i.id_taxi === nuevoTaxi)?.id_ingreso_guardia ?? null);
+    };
+
     // ==========================================================
     // RENDERIZADO DEL COMPONENTE
     // ==========================================================
@@ -417,7 +427,7 @@ const CreateGastoScreen: React.FC<CreateGastoScreenProps> = ({ navigation, route
             <View style={styles.pickerContainer}>
                 <Picker
                     selectedValue={taxiId}
-                    onValueChange={(itemValue) => setTaxiId(itemValue)}
+                    onValueChange={cambiarTaxi}
                     style={styles.picker}
                 >
                     {taxis.map((taxi) => (
@@ -434,7 +444,10 @@ const CreateGastoScreen: React.FC<CreateGastoScreenProps> = ({ navigation, route
                     style={styles.picker}
                 >
                     {sinIngreso && <Picker.Item label="Sin ingreso relacionado" value={null} />}
-                    {ingresos.map((ingreso) => (
+                    {!sinIngreso && ingresosDelTaxi.length === 0 && (
+                        <Picker.Item label="Este taxi no tiene ingresos registrados" value={null} />
+                    )}
+                    {ingresosDelTaxi.map((ingreso) => (
                         <Picker.Item 
                             key={ingreso.id_ingreso_guardia} 
                             label={`${ingreso.taxi_placa} - ${ingreso.fecha_pago} ($${ingreso.monto})`} 
