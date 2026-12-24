@@ -1,46 +1,43 @@
 // src/screens/Admin/AdminTaxisScreen.tsx
 import React from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { StackScreenProps } from '@react-navigation/stack';
-import { RootStackParamList } from '../../../App';
-import { CustomCard, Listado } from '../../components';
-import { useListado } from '../../hooks/useListado';
+import { CustomCard, FilaTarjeta, Listado } from '../../components';
+import { useCarga } from '../../hooks/useCarga';
+import { PropsPantalla } from '../../navigation';
+import { obtenerTodos } from '../../services/paginacion';
+import { colores, espacio } from '../../theme';
+import type { Taxi } from '../../types';
+import { formatKm } from '../../utils/formato';
 
-export interface TaxiAdmin {
-  id_taxi: number;
-  placa: string;
-  modelo: string;
-  ano: number;
-  kilometraje_actual: string;
-  id_encargado_asociado: number | null;
-  id_encargado_asociado_nombre: string | null;
-}
+const pedirTaxis = () => obtenerTodos<Taxi>('taxis/');
 
-const AdminTaxisScreen: React.FC<StackScreenProps<RootStackParamList, 'AdminTaxis'>> = ({ navigation }) => {
-  const listado = useListado<TaxiAdmin>(navigation, 'taxis/');
-  return (
-    <Listado
-      listado={listado}
-      idDe={(t) => t.id_taxi}
-      vacio="No hay taxis registrados."
-      onAgregar={() => navigation.navigate('TaxiForm')}
-      etiquetaAgregar="Agregar taxi"
-      renderItem={(t) => (
-        <CustomCard style={styles.card} onPress={() => navigation.navigate('TaxiForm', { taxi: t })}>
-          <CustomCard.Header title={t.placa} subtitle={`${t.modelo} (${t.ano})`} icon="car-sport" />
-          <CustomCard.Content>
-            <Text style={styles.texto}>Kilometraje: {t.kilometraje_actual}</Text>
-            <Text style={styles.texto}>Encargado: {t.id_encargado_asociado_nombre || 'Sin asignar'}</Text>
-          </CustomCard.Content>
-        </CustomCard>
-      )}
-    />
-  );
-};
+const AdminTaxisScreen: React.FC<PropsPantalla<'AdminTaxis'>> = ({ navigation }) => (
+  <Listado
+    listado={useCarga(pedirTaxis)}
+    idDe={(t) => t.id_taxi}
+    buscarEn={(t) => `${t.placa} ${t.modelo} ${t.id_encargado_asociado_nombre ?? 'sin encargado'}`}
+    vacio={{ icono: 'car-outline', titulo: 'Aún no hay taxis', ayuda: 'Agrega el primero con el botón de abajo.' }}
+    onAgregar={() => navigation.navigate('TaxiForm')}
+    etiquetaAgregar="Agregar taxi"
+    renderItem={(t) => (
+      <CustomCard onPress={() => navigation.navigate('TaxiForm', { taxi: t })} etiqueta={`Editar taxi ${t.placa}`}>
+        <FilaTarjeta
+          icono="car-sport-outline"
+          titulo={t.placa}
+          subtitulo={`${t.modelo} ${t.ano} · ${formatKm(t.kilometraje_actual)}`}
+          flecha
+        />
+        <Text style={[styles.encargado, !t.id_encargado_asociado && styles.sinAsignar]}>
+          {t.id_encargado_asociado ? `A cargo de ${t.id_encargado_asociado_nombre}` : 'Sin encargado'}
+        </Text>
+      </CustomCard>
+    )}
+  />
+);
 
 const styles = StyleSheet.create({
-  card: { marginHorizontal: 0, marginVertical: 6 },
-  texto: { fontSize: 15, color: '#555', marginBottom: 4 },
+  encargado: { fontSize: 15, color: colores.textoSuave, marginTop: espacio.s },
+  sinAsignar: { color: colores.aviso, fontWeight: '700' },
 });
 
 export default AdminTaxisScreen;

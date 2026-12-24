@@ -6,10 +6,20 @@
  * ({"placa": ["Ya existe..."]}). Si no hay ninguno, devuelve el mensaje por defecto.
  */
 export const mensajeDeError = (error: any, porDefecto: string): string => {
+  if (error?.request && !error.response) {
+    return 'No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.';
+  }
   const data = error?.response?.data;
   if (!data || typeof data !== 'object') return porDefecto;
   if (typeof data.detail === 'string') return data.detail;
   return Object.values(data).flat().filter((m) => typeof m === 'string').join('\n') || porDefecto;
+};
+
+/** Errores de validación de la API por campo: {"placa": ["Ya existe"]} -> {placa: "Ya existe"} */
+export const erroresPorCampo = (error: any): Record<string, string> => {
+  const data = error?.response?.data;
+  if (error?.response?.status !== 400 || !data || typeof data !== 'object') return {};
+  return Object.fromEntries(Object.entries(data).map(([campo, mensajes]) => [campo, [mensajes].flat().join(' ')]));
 };
 
 /**

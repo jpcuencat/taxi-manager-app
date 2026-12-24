@@ -1,6 +1,7 @@
-// src/components/index.ts
 export { default as CustomButton } from './CustomButton';
-export { Campo, CampoFecha, Selector } from './Formulario';
-export { Cargando, ErrorCarga, Fondo, Listado } from './Pantalla';
-export { default as CustomCard } from './CustomCard';
-export { default as Toast, useToast } from './Toast';
+export { CustomCard, FilaTarjeta } from './CustomCard';
+export { Campo, CampoFactura, CampoFecha, Formulario, Selector } from './Formulario';
+export { Hoja } from './Hoja';
+export { Pestanas, Pildoras } from './Opciones';
+export { Cargando, ErrorCarga, Fondo, Listado, Portada, Vacio } from './Pantalla';
+export { TarjetaRegistro, TIPOS } from './TarjetaRegistro';

@@ -1,0 +1,13 @@
+{
+  "name": "Taxi Manager",
+  "short_name": "Taxi Manager",
+  "lang": "es",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#14213D",
+  "background_color": "#14213D",
+  "icons": [
+    { "src": "/icono-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "/icono-512.png", "type": "image/png", "sizes": "512x512" }
+  ]
+}

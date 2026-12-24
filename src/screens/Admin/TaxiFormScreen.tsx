@@ -1,94 +1,85 @@
 // src/screens/Admin/TaxiFormScreen.tsx
-import React, { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
-import { StackScreenProps } from '@react-navigation/stack';
-import { RootStackParamList } from '../../../App';
-import { Campo, Cargando, CustomButton, ErrorCarga, Fondo, Selector, useToast } from '../../components';
-import api from '../../services/api';
-import { mensajeDeError } from '../../services/errorHandler';
+import React, { useCallback, useState } from 'react';
+import { Campo, Cargando, ErrorCarga, Fondo, Formulario, Selector } from '../../components';
+import { useCarga } from '../../hooks/useCarga';
+import { useGuardar } from '../../hooks/useGuardar';
+import { PropsPantalla } from '../../navigation';
 import { obtenerTodos } from '../../services/paginacion';
-import { parseNumero } from '../../utils/numero';
-import type { UsuarioAdmin } from './AdminUsuariosScreen';
+import type { Cooperativa, Usuario } from '../../types';
+import { AYUDA_NUMERO, numeroEditable, parseNumero } from '../../utils/numero';
 
-const SIN_ENCARGADO = 0;
-
-const TaxiFormScreen: React.FC<StackScreenProps<RootStackParamList, 'TaxiForm'>> = ({ navigation, route }) => {
+const TaxiFormScreen: React.FC<PropsPantalla<'TaxiForm'>> = ({ route }) => {
   const taxi = route.params?.taxi;
-  const { showToast, ToastContainer } = useToast();
+  const { guardar, guardando, errores } = useGuardar('taxis', taxi?.id_taxi);
 
-  const [encargados, setEncargados] = useState<{ valor: number; texto: string }[] | null>(null);
-  const [errorCarga, setErrorCarga] = useState<string | null>(null);
-  const [guardando, setGuardando] = useState<boolean>(false);
   const [placa, setPlaca] = useState<string>(taxi?.placa ?? '');
   const [modelo, setModelo] = useState<string>(taxi?.modelo ?? '');
   const [ano, setAno] = useState<string>(taxi ? String(taxi.ano) : '');
-  const [kilometraje, setKilometraje] = useState<string>(taxi?.kilometraje_actual ?? '0');
-  const [encargadoId, setEncargadoId] = useState<number>(taxi?.id_encargado_asociado ?? SIN_ENCARGADO);
+  const [kilometraje, setKilometraje] = useState<string>(taxi ? numeroEditable(taxi.kilometraje_actual) : '0');
+  const [encargadoId, setEncargadoId] = useState<number | null>(taxi?.id_encargado_asociado ?? null);
 
-  const cargar = useCallback(async () => {
-    setErrorCarga(null);
-    try {
-      const usuarios = await obtenerTodos<UsuarioAdmin>('usuarios/');
-      setEncargados([
-        { valor: SIN_ENCARGADO, texto: 'Sin asignar' },
-        ...usuarios
-          .filter((u) => (u.rol === 'encargado' && u.is_active) || u.id === taxi?.id_encargado_asociado)
-          .map((u) => ({ valor: u.id, texto: `${u.first_name} ${u.last_name}`.trim() || u.username })),
-      ]);
-    } catch (err) {
-      setErrorCarga(mensajeDeError(err, 'No se pudieron cargar los encargados.'));
-    }
-  }, [taxi]);
+  const [cooperativaId, setCooperativaId] = useState<number | null>(taxi?.cooperativa ?? null);
 
-  useEffect(() => { cargar(); }, [cargar]);
-
-  const guardar = async () => {
-    const km = parseNumero(kilometraje);
-    if (!placa.trim() || !modelo.trim() || !/^\d{4}$/.test(ano.trim()) || km === null) {
-      showToast('Completa placa, modelo, año y kilometraje.', 'error');
-      return;
-    }
-    const datos = {
-      placa: placa.toUpperCase().replace(/[\s-]/g, ''),
-      modelo: modelo.trim(),
-      ano: Number(ano),
-      kilometraje_actual: km,
-      id_encargado_asociado: encargadoId === SIN_ENCARGADO ? null : encargadoId,
+  const { datos, error, cargar } = useCarga(useCallback(async () => {
+    const [usuarios, cooperativas] = await Promise.all([
+      obtenerTodos<Usuario>('usuarios/'), obtenerTodos<Cooperativa>('cooperativas/'),
+    ]);
+    const encargados = usuarios
+      .filter((u) => (u.rol === 'encargado' && u.is_active) || u.id === taxi?.id_encargado_asociado)
+      .map((u) => ({ valor: u.id, texto: `${u.first_name} ${u.last_name}`.trim() || u.username }));
+    return {
+      encargados: [{ valor: null, texto: 'Sin asignar' }, ...encargados],
+      cooperativas: [{ valor: null, texto: 'Sin cooperativa' }, ...cooperativas.map((c) => ({ valor: c.id, texto: c.nombre }))],
     };
-    setGuardando(true);
-    try {
-      if (taxi) {
-        await api.patch(`taxis/${taxi.id_taxi}/`, datos);
-      } else {
-        await api.post('taxis/', datos);
-      }
-      navigation.goBack();
-    } catch (err) {
-      showToast(mensajeDeError(err, 'No se pudo guardar el taxi.'), 'error');
-      setGuardando(false);
-    }
+  }, [taxi]));
+
+  const enviar = () => {
+    const km = parseNumero(kilometraje);
+    const placaLimpia = placa.toUpperCase().replace(/[\s-]/g, '');
+    guardar(
+      {
+        placa: placaLimpia,
+        modelo: modelo.trim(),
+        ano: Number(ano),
+        kilometraje_actual: km,
+        id_encargado_asociado: encargadoId,
+        cooperativa: cooperativaId,
+      },
+      {
+        placa: /^[A-Z]{3}\d{3,4}$/.test(placaLimpia) ? undefined : 'Usa 3 letras y 3 o 4 números. Ej: ABC1234',
+        modelo: modelo.trim() ? undefined : 'Escribe el modelo.',
+        ano: /^\d{4}$/.test(ano.trim()) ? undefined : 'Escribe el año con 4 números.',
+        kilometraje_actual: km === null ? AYUDA_NUMERO : undefined,
+      },
+      taxi ? 'Taxi actualizado' : 'Taxi agregado',
+    );
   };
 
-  if (errorCarga) return <Fondo><ErrorCarga mensaje={errorCarga} onReintentar={cargar} /></Fondo>;
-  if (!encargados) return <Fondo><Cargando /></Fondo>;
-
+  if (error) return <Fondo><ErrorCarga mensaje={error} onReintentar={cargar} /></Fondo>;
+  if (!datos) return <Fondo><Cargando /></Fondo>;
   return (
-    <Fondo>
-      {ToastContainer()}
-      <ScrollView contentContainerStyle={styles.contenido} keyboardShouldPersistTaps="handled">
-        <Campo etiqueta="Placa" value={placa} onChangeText={setPlaca} autoCapitalize="characters" placeholder="Ej: ABC1234" />
-        <Campo etiqueta="Modelo" value={modelo} onChangeText={setModelo} />
-        <Campo etiqueta="Año" value={ano} onChangeText={setAno} keyboardType="numeric" />
-        <Campo etiqueta="Kilometraje" value={kilometraje} onChangeText={setKilometraje} keyboardType="numeric" />
-        <Selector etiqueta="Encargado" valor={encargadoId} opciones={encargados} onCambio={setEncargadoId} />
-        <CustomButton title="Guardar" onPress={guardar} loading={guardando} icon="save" />
-      </ScrollView>
-    </Fondo>
+    <Formulario boton="Guardar taxi" onGuardar={enviar} guardando={guardando}>
+      <Campo
+        etiqueta="Placa" value={placa} onChangeText={setPlaca} autoCapitalize="characters" autoCorrect={false}
+        placeholder="Ej: ABC1234" error={errores.placa}
+      />
+      <Campo etiqueta="Modelo" value={modelo} onChangeText={setModelo} placeholder="Ej: Kia Rio" error={errores.modelo} />
+      <Campo etiqueta="Año" value={ano} onChangeText={setAno} keyboardType="number-pad" maxLength={4} placeholder="Ej: 2022" error={errores.ano} />
+      <Campo
+        etiqueta="Kilometraje" value={kilometraje} onChangeText={setKilometraje} keyboardType="decimal-pad"
+        error={errores.kilometraje_actual}
+      />
+      <Selector
+        etiqueta="Encargado" valor={encargadoId} opciones={datos.encargados} onCambio={setEncargadoId}
+        ayuda="Solo esta persona podrá registrar movimientos del taxi." error={errores.id_encargado_asociado}
+      />
+      <Selector
+        etiqueta="Cooperativa" valor={cooperativaId} opciones={datos.cooperativas} onCambio={setCooperativaId}
+        ayuda={datos.cooperativas.length > 1 ? 'Necesaria para registrar subsidios.' : 'Primero agrega una en Resumen > Cooperativas.'}
+        error={errores.cooperativa}
+      />
+    </Formulario>
   );
 };
-
-const styles = StyleSheet.create({
-  contenido: { padding: 20, paddingBottom: 40 },
-});
 
 export default TaxiFormScreen;

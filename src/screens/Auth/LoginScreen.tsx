@@ -1,265 +1,133 @@
 // src/screens/Auth/LoginScreen.tsx
-import React, { useState } from 'react';
-import { 
-  View, 
-  Text, 
-  TextInput, 
-  StyleSheet, 
-  ScrollView, 
-  KeyboardAvoidingView, 
-  Platform, 
-  Dimensions, 
-  TouchableOpacity,
-  ImageBackground 
-} from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import React, { useEffect, useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import axios from 'axios';
-import { StackNavigationProp } from '@react-navigation/stack';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Campo, CustomButton } from '../../components';
+import { useAuth, User } from '../../contexts/AuthContext';
+import { INICIO_POR_ROL, PropsPantalla } from '../../navigation';
+import { mensajeDeError } from '../../services/errorHandler';
+import { colores, espacio, letra, radio, sombra } from '../../theme';
+import { CONFIG } from '../../utils/config';
 
-import { API_BASE_URL } from '../../utils/config';
-import { RootStackParamList } from '../../../App';
-import { CustomButton, useToast } from '../../components';
-import { useAuth } from '../../contexts/AuthContext';
-
-type LoginScreenNavigationProp = StackNavigationProp<RootStackParamList, 'Login'>;
-
-interface LoginScreenProps {
-  navigation: LoginScreenNavigationProp;
-}
-
-const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
+const LoginScreen: React.FC<PropsPantalla<'Login'>> = ({ navigation }) => {
+  const { login } = useAuth();
+  const { top, bottom } = useSafeAreaInsets();
   const [username, setUsername] = useState<string>('');
   const [password, setPassword] = useState<string>('');
-  const [loading, setLoading] = useState<boolean>(false);
-  const [showPassword, setShowPassword] = useState<boolean>(false);
-  
-  const { showToast, ToastContainer } = useToast();
-  const { login } = useAuth();
+  const [entrando, setEntrando] = useState<boolean>(false);
+  const [error, setError] = useState<string | undefined>();
+  const [lento, setLento] = useState<boolean>(false);
 
-  const handleLogin = async () => {
-    if (!username || !password) {
-      showToast('Por favor, ingresa tu nombre de usuario y contraseña.', 'error');
+  useEffect(() => {
+    if (!entrando) return;
+    const aviso = setTimeout(() => setLento(true), 6000);
+    return () => {
+      clearTimeout(aviso);
+      setLento(false);
+    };
+  }, [entrando]);
+
+  const entrar = async () => {
+    if (!username.trim() || !password) {
+      setError('Escribe tu usuario y tu contraseña.');
       return;
     }
-
-    setLoading(true);
+    setError(undefined);
+    setEntrando(true);
     try {
-      // 1. Obtener tokens
-      const response = await axios.post(`${API_BASE_URL}token/`, {
-        username,
-        password,
+      const opciones = { baseURL: CONFIG.API_BASE_URL, timeout: CONFIG.API_TIMEOUT };
+      const { data: tokens } = await axios.post('token/', { username: username.trim(), password }, opciones);
+      const { data: usuario } = await axios.get<User>('usuarios/me/', {
+        ...opciones,
+        headers: { Authorization: `Bearer ${tokens.access}` },
       });
-
-      const { access, refresh } = response.data;
-
-      // 2. Obtener la información del usuario (incluyendo el rol)
-      const userResponse = await axios.get(`${API_BASE_URL}usuarios/me/`, {
-        headers: {
-          Authorization: `Bearer ${access}`,
-        },
-      });
-      const userRole = userResponse.data.rol;
-      if (!['administrador', 'validador', 'encargado'].includes(userRole)) {
-        showToast('Rol de usuario no reconocido. Contacta al administrador.', 'error');
+      const inicio = INICIO_POR_ROL[usuario.rol];
+      if (!inicio) {
+        setError('Tu usuario no tiene un rol válido. Contacta al administrador.');
         return;
       }
-      await login(access, refresh, userResponse.data);
-
-      showToast(`¡Bienvenido, ${username}!`, 'success');
-
-      // 3. Navegar según el rol
-      if (userRole === 'administrador') {
-        navigation.replace('AdminDashboard');
-      } else if (userRole === 'validador') {
-        navigation.replace('ValidatorDashboard');
-      } else {
-        navigation.replace('EncargadoDashboard');
-      }
-
-    } catch (error: any) {
-      console.error('Error de inicio de sesión:', error.response ? error.response.data : error.message);
-      let errorMessage = 'Error al iniciar sesión. Por favor, verifica tus credenciales.';
-      if (error.response?.data?.detail) {
-        errorMessage = error.response.data.detail;
-      }
-      showToast(errorMessage, 'error');
+      await login(tokens.access, tokens.refresh, usuario);
+      navigation.replace(inicio);
+    } catch (err: any) {
+      setError(err.response?.status === 401
+        ? 'Usuario o contraseña incorrectos.'
+        : mensajeDeError(err, 'No se pudo iniciar sesión. Inténtalo de nuevo.'));
     } finally {
-      setLoading(false);
+      setEntrando(false);
     }
   };
 
   return (
-    <LinearGradient
-      colors={['#f3e7e9', '#e3eeff']}
-      start={{ x: 0, y: 0.5 }}
-      end={{ x: 1, y: 0.5 }}
-      style={styles.container}
-    >
-      <ToastContainer />
-      
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.keyboardView}>
-        <ScrollView contentContainerStyle={styles.scrollContainer} keyboardShouldPersistTaps="handled">
-          
-          {/* Taxi Icon */}
-          <View style={styles.userIconContainer}>
-            <Ionicons name="car" size={120} color="rgba(63, 58, 58, 0.9)" />
-          </View>
-
-          {/* Login Title */}
-          <Text style={styles.loginTitle}>LOGIN</Text>
-
-          {/* Login Form */}
-          <View style={styles.formContainer}>
-            {/* Username Input */}
-            <View style={styles.inputRow}>
-              <Ionicons name="mail" size={24} color="rgba(63, 58, 58, 0.9)" style={styles.inputIcon} />
-              <Text style={styles.inputLabel}>Nombre de usuario</Text>
-            </View>
-            <TextInput
-              style={styles.input}
-              placeholder=""
-              placeholderTextColor="rgba(63, 58, 58, 0.9)"
-              value={username}
-              onChangeText={setUsername}
-              autoCapitalize="none"
-              keyboardType="default"
-            />
-
-            {/* Password Input */}
-            <View style={styles.inputRow}>
-              <Ionicons name="lock-closed" size={24} color="rgba(63, 58, 58, 0.9)" style={styles.inputIcon} />
-              <Text style={styles.inputLabel}>Contraseña</Text>
-            </View>
-            <View style={styles.passwordContainer}>
-              <TextInput
-                style={[styles.input, { flex: 1 }]}
-                placeholder=""
-                placeholderTextColor="rgba(63, 58, 58, 0.9)"
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry={!showPassword}
-              />
-              <TouchableOpacity 
-                onPress={() => setShowPassword(!showPassword)}
-                style={styles.eyeButton}
-              >
-                <Ionicons
-                  name={showPassword ? 'eye-off' : 'eye'}
-                  size={20}
-                  color="rgba(63, 58, 58, 0.9)"
-                />
-              </TouchableOpacity>
-            </View>
-
-            {/* Login Button */}
-            <TouchableOpacity 
-              style={[styles.loginButton, loading && styles.loginButtonDisabled]}
-              onPress={handleLogin}
-              disabled={loading}
-            >
-              <Text style={styles.loginButtonText}>
-                {loading ? "INICIANDO..." : "INICIAR SESION"}
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </LinearGradient>
+    <KeyboardAvoidingView style={styles.fondo} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <ScrollView
+        contentContainerStyle={[styles.contenido, { paddingTop: top + espacio.xl, paddingBottom: bottom + espacio.xl }]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.logo}><Ionicons name="car-sport" size={48} color={colores.tinta} /></View>
+        <Text style={styles.titulo} accessibilityRole="header">Taxi Manager</Text>
+        <Text style={styles.lema}>Ingresos, gastos y taller de tus taxis</Text>
+        <View style={styles.tarjeta}>
+          <Campo
+            etiqueta="Usuario"
+            value={username}
+            onChangeText={setUsername}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="username"
+            textContentType="username"
+            returnKeyType="next"
+          />
+          <Campo
+            etiqueta="Contraseña"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoCapitalize="none"
+            autoComplete="current-password"
+            textContentType="password"
+            returnKeyType="go"
+            onSubmitEditing={entrar}
+            error={error}
+          />
+          <CustomButton title="Entrar" onPress={entrar} loading={entrando} />
+          <CustomButton
+            title="¿Olvidaste tu contraseña?"
+            onPress={() => navigation.navigate('Recuperar', { usuario: username.trim() })}
+            variant="secondary"
+            size="small"
+            disabled={entrando}
+            style={styles.olvido}
+          />
+          {lento && (
+            <Text style={styles.aviso} accessibilityLiveRegion="polite">
+              El servidor se está activando. Puede tardar un minuto; no cierres la app.
+            </Text>
+          )}
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 };
 
-const { width, height } = Dimensions.get('window');
-
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
+  fondo: { flex: 1, backgroundColor: colores.tinta },
+  contenido: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: espacio.l },
+  logo: {
+    width: 88, height: 88, borderRadius: 28, backgroundColor: colores.primario,
+    alignItems: 'center', justifyContent: 'center', marginBottom: espacio.l,
   },
-  keyboardView: {
-    flex: 1,
+  titulo: { fontSize: letra.cifra, fontWeight: '800', color: colores.sobreTinta },
+  lema: {
+    fontSize: letra.cuerpo, color: colores.sobreTintaSuave, textAlign: 'center',
+    marginTop: espacio.xs, marginBottom: espacio.xxl,
   },
-  scrollContainer: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 40,
-    paddingVertical: 60,
-  },
-  userIconContainer: {
-    alignItems: 'center',
-    marginBottom: 30,
-  },
-  loginTitle: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: 'black',
-    textAlign: 'center',
-    marginBottom: 40,
-    letterSpacing: 2,
-  },
-  formContainer: {
-    width: '100%',
-    maxWidth: 300,
-  },
-  inputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  inputIcon: {
-    marginRight: 10,
-  },
-  inputLabel: {
-    color: 'rgba(63, 58, 58, 0.9)',
-    fontSize: 16,
-    fontWeight: '400',
-  },
-  input: {
-    width: '100%',
-    height: 45,
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(63, 58, 58, 0.9)',
-    color: 'black',
-    fontSize: 16,
-    paddingVertical: 10,
-    paddingHorizontal: 0,
-    marginBottom: 25,
-  },
-  passwordContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    width: '100%',
-  },
-  eyeButton: {
-    position: 'absolute',
-    right: 0,
-    top: 10,
-    padding: 5,
-  },
-  loginButton: {
-    backgroundColor: '#FF0000',
-    borderRadius: 25,
-    paddingVertical: 15,
-    paddingHorizontal: 40,
-    marginTop: 30,
-    width: '100%',
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 5,
-  },
-  loginButtonDisabled: {
-    backgroundColor: '#CC0000',
-    opacity: 0.7,
-  },
-  loginButtonText: {
-    color: 'white',
-    fontSize: 16,
-    fontWeight: 'bold',
-    letterSpacing: 1,
+  olvido: { marginTop: espacio.m, borderColor: 'transparent' },
+  aviso: { fontSize: letra.cuerpo, color: colores.textoSuave, textAlign: 'center', marginTop: espacio.m },
+  tarjeta: {
+    width: '100%', maxWidth: 420, backgroundColor: colores.superficie, borderRadius: radio.l,
+    padding: espacio.xl, ...sombra,
   },
 });
 
